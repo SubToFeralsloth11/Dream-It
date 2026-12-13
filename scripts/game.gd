@@ -16,6 +16,7 @@ var build_mode := false
 var area := "garage" # "garage" | "desert"
 var player: Node = null
 var hud: Node = null
+var menus: Node = null
 var main: Node = null
 var assemblies_root: Node3D = null
 var mouse_sensitivity := 0.0022
@@ -26,6 +27,8 @@ var paint_colors: Array[Color] = [
 
 func _ready() -> void:
 	_setup_input()
+	# every Control and Label3D without its own font uses the game font
+	ThemeDB.fallback_font = load("res://assets/fonts/ChakraPetch-SemiBold.ttf")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func notify(text: String, color := Color(1, 1, 1)) -> void:

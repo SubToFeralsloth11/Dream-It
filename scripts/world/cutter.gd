@@ -88,9 +88,11 @@ func _build_panel(box: AABB) -> void:
 	_button("CUT", Vector3(cx + 0.24, cy - 0.075, front), Vector2(0.15, 0.09), Color(0.3, 1.0, 0.4), func(): _cut())
 	_shape_label = _label("", Vector3(cx, cy + 0.075, front + 0.01), 42, Color(0.7, 0.95, 1.0))
 	_len_label = _label("", Vector3(cx - 0.11, cy - 0.075, front + 0.01), 38, Color(0.7, 0.95, 1.0))
-	_status = _label("", Vector3(0, box.end.y + 0.45, box.get_center().z), 56, col)
-	_status.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	_status.pixel_size = 0.005
+	var board := Look.sign_board("WOOD CUTTER" if kind == "wood" else "METAL CUTTER", "", col, 2.0, 0.7)
+	board.position = Vector3(0, box.end.y + 0.7, box.position.z + 0.1)
+	add_child(board)
+	_status = board.get_meta("sub")
+	board.get_meta("title").position.y = 0.09
 	_refresh()
 
 func _label(text: String, pos: Vector3, size: int, c: Color) -> Label3D:
@@ -133,11 +135,12 @@ func _refresh() -> void:
 	var s: Array = shapes()[_shape]
 	_shape_label.text = s[0].to_upper()
 	_len_label.text = "%.1f m" % _len if s[2] != "bracket" else "—"
-	var title := "WOOD CUTTER" if kind == "wood" else "METAL CUTTER"
 	if _stock > 0.0:
-		_status.text = "%s\nLoaded: %s · stock %d%%" % [title, _stock_name, int(clampf(_stock / maxf(_stock_full, 0.0001), 0.0, 1.0) * 100.0)]
+		_status.text = "LOADED: %s  ·  stock %d%%" % [_stock_name, int(clampf(_stock / maxf(_stock_full, 0.0001), 0.0, 1.0) * 100.0)]
+		_status.modulate = Color(0.6, 1.0, 0.7)
 	else:
-		_status.text = "%s\nDrop %s stock in the hopper on top" % [title, "wood" if kind == "wood" else "metal"]
+		_status.text = "Drop %s stock into the hopper on top" % ("wood" if kind == "wood" else "metal")
+		_status.modulate = Color(0.85, 0.9, 1.0)
 
 var _stock_full := 0.0
 

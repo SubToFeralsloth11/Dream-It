@@ -55,15 +55,9 @@ func _ready() -> void:
 		_boost = 4.0
 		Sfx.play("forge_whoosh", global_position + Vector3(0, 1, 0), 0.0)
 		Fx.burst("sparks", to_global(_flames.position), Vector3.UP, 1.5))
-	var label := Label3D.new()
-	label.text = "FORGE\nhold hot metal in the fire"
-	label.font_size = 64
-	label.pixel_size = 0.005
-	label.modulate = Color(1, 0.6, 0.3)
-	label.outline_size = 10
-	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	label.position = Vector3(0, 2.4, 0.8)
-	add_child(label)
+	var board := Look.sign_board("FORGE", "Hold metal in the fire till it glows · strike it on the anvil to bend", Color(1, 0.55, 0.2), 1.9, 0.62)
+	board.position = Vector3(0, 2.45, 0.72)
+	add_child(board)
 	if Sfx.has("loop_forge"):
 		_loop = Sfx.loop("loop_forge", self, -6.0)
 		_loop.position = cb.get_center()

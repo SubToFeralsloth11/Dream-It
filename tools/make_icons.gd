@@ -40,7 +40,7 @@ func _ready() -> void:
 		p.build()
 		vp.add_child(p)
 		var box := p.local_aabb
-		p.rotation_degrees = Vector3(0, -32, 0)
+		p.rotation_degrees = Vector3(0, 148 if not p.is_stock() else -32, 0)
 		var r := box.size.length() * 0.5
 		var c := p.transform * box.get_center()
 		var dir := Vector3(0.0, 0.42, 1.0).normalized()
@@ -54,5 +54,37 @@ func _ready() -> void:
 		img.save_png(ProjectSettings.globalize_path("res://assets/icons/%s.png" % id))
 		p.queue_free()
 		await get_tree().process_frame
+	# hotbar tool icons (square) + the logo for menus / the dev site
+	vp.size = Vector2i(256, 256)
+	for id in ["grabber", "hammer", "drill", "torch", "saw", "crowbar", "paint_gun", "wrench"]:
+		var m := Look.model(id)
+		vp.add_child(m)
+		m.rotation_degrees = Vector3(0, -110 if id != "hammer" else -70, -35 if id in ["saw", "crowbar", "wrench", "torch"] else 0)
+		var box := Look.aabb(m)
+		var c: Vector3 = m.transform * box.get_center()
+		var r := box.size.length() * 0.5
+		var dist := r / tan(deg_to_rad(cam.fov * 0.5)) * 0.9
+		cam.look_at_from_position(c + Vector3(0.0, 0.3, 1.0).normalized() * dist, c, Vector3.UP)
+		cam.near = dist * 0.05
+		cam.far = dist * 4.0
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://assets/icons/tool_%s.png" % id))
+		m.queue_free()
+		await get_tree().process_frame
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui"))
+	vp.size = Vector2i(1600, 420)
+	var logo := Look.model("logo")
+	vp.add_child(logo)
+	var lb := Look.aabb(logo)
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = lb.size.y * 1.2
+	cam.look_at_from_position(lb.get_center() + Vector3(0, 0, 10), lb.get_center(), Vector3.UP)
+	cam.near = 0.1
+	cam.far = 30.0
+	key.rotation_degrees = Vector3(-25, -20, 0)
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	vp.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://assets/ui/logo.png"))
 	print("ICONS_DONE %d" % Catalog.ITEMS.size())
 	get_tree().quit()

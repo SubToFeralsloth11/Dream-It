@@ -117,7 +117,16 @@ func make_boat(at: Vector3) -> Assembly:
 	return join_all(parts)
 
 func _run() -> void:
-	await wait(3.6)
+	await frames(20)
+	if want("loading"):
+		await snap("loading")
+	while not main.loaded:
+		await frames(5)
+	if want("title"):
+		await wait(2.5)
+		await snap("title")
+	main.play(false)
+	await wait(2.0)
 	var g: Node = main.garage
 	if want("garage_wide"):
 		use_cine(Vector3(12.5, 6.8, 15.5), Vector3(-2, 1.0, -9))
@@ -127,6 +136,10 @@ func _run() -> void:
 		use_player(Vector3(0.7, 1.62, -13.4), Vector3(0.6, 1.2, -16.6))
 		await wait(0.8)
 		await snap("workbench")
+	if want("terminal"):
+		use_player(Vector3(1.05, 1.45, -15.55), Vector3(1.05, 1.38, -16.44), true)
+		await wait(0.6)
+		await snap("terminal")
 	if want("parts_lineup"):
 		clear_builds()
 		var ids := ["wheel_monster", "wheel_car", "wheel_kart", "jet_engine", "rocket", "propeller", "thruster", "hover_fan", "boat_motor", "driver_seat", "gyro", "crate", "barrel", "balloon"]
@@ -191,6 +204,14 @@ func _run() -> void:
 		use_player(Vector3(-9.0, 1.62, -4.2), Vector3(-12.4, 1.0, -7.0), true)
 		await wait(1.0)
 		await snap("forge")
+	if want("pause"):
+		use_player(Vector3(0.7, 1.62, -12.4), Vector3(0.6, 1.2, -16.6), true)
+		await wait(0.3)
+		Game.menus.open_pause()
+		await wait(0.5)
+		await snap("pause")
+		Game.menus.close_all()
+		await wait(0.2)
 	if want("cutters"):
 		use_cine(Vector3(7.0, 2.6, -5.0), Vector3(13.0, 0.9, -5.2), 60.0)
 		await wait(0.4)
@@ -206,6 +227,10 @@ func _run() -> void:
 		Game.player.sit(car.list("seat")[0])
 		Input.action_press("move_forward")
 		await wait(2.5)
+		Game.hud.visible = true
+		Game.player.cam.current = true
+		await wait(0.1)
+		await snap("drive_hud")
 		Input.action_release("move_forward")
 		var c := car.global_transform * car.center_of_mass
 		var back := car.linear_velocity.normalized() if car.linear_velocity.length() > 1.0 else Vector3(-1, 0, 0)
@@ -216,8 +241,18 @@ func _run() -> void:
 		use_cine(Game.DESERT_ORIGIN + Vector3(-150, 26, -200), Game.DESERT_ORIGIN + Vector3(0, 2, -350), 70.0)
 		await wait(0.3)
 		await snap("track_overview")
+		use_cine(Game.DESERT_ORIGIN + Vector3(24, 9, 26), Game.DESERT_ORIGIN + Vector3(0, 3, 0), 62.0)
+		await wait(0.3)
+		await snap("hub")
 		main.return_to_garage()
-		await wait(1.6)
+		await wait(2.4)
+	if want("test_menu"):
+		use_player(Vector3(0.0, 1.62, 9.0), Vector3(0, 1.5, 0), true)
+		Game.menus.open_test_menu()
+		await wait(0.6)
+		await snap("test_menu")
+		Game.menus.close_all()
+		await wait(0.2)
 	if want("runway"):
 		clear_builds()
 		await frames(2)
@@ -238,11 +273,11 @@ func _run() -> void:
 		await wait(0.6)
 		main.test_trip("beach")
 		await wait(1.5)
-		boat.global_position = Game.DESERT_ORIGIN + Vector3(-140, 1.0, 440)
+		boat.global_position = Game.DESERT_ORIGIN + Vector3(-153, 1.0, 412)
 		boat.linear_velocity = Vector3.ZERO
 		await wait(3.0)
 		var c := boat.global_position
-		use_cine(c + Vector3(-10, 4.0, -9), c, 60.0)
+		use_cine(c + Vector3(16, 6.0, -22), c + Vector3(-4, 0, 2), 58.0)
 		await wait(0.2)
 		await snap("beach")
 		main.return_to_garage()

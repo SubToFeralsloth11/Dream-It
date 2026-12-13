@@ -43,7 +43,10 @@ func join_all(list: Array) -> Assembly:
 	return host
 
 func _run() -> void:
-	await frames(30)
+	while not main.loaded:
+		await frames(5)
+	main.play(false)
+	await frames(90)
 	var g: Node = main.garage
 	var pl = main.player
 	check(Game.player != null and Game.hud != null, "boot: player + hud")

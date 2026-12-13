@@ -99,7 +99,7 @@ func _apply_tool(id: String) -> void:
 	tool_aabb = Look.aabb(tool_node)
 	match id:
 		"hammer":
-			tool_node.rotation_degrees = Vector3(-10, 0, 0)
+			tool_node.rotation_degrees = Vector3(-72, -8, 12)
 			tool_node.position = Vector3(0, 0.0, 0.0)
 		"drill", "paint_gun", "grabber":
 			tool_node.rotation_degrees = Vector3(8, 0, 0)

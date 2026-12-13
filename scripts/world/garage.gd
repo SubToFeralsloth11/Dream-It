@@ -201,25 +201,19 @@ func _build_shell() -> void:
 	for x in [-9.0, -3.0, 3.0, 9.0]:
 		Look.chamfer_box(truss, Vector3(0.18, 0.24, D), 0.03, Vector3(x, H - 0.3, 0))
 	_mesh(truss, Look.mat(Color("c8462e"), 0.55, 0.5))
-	# big wall sign
-	var sign := Label3D.new()
-	sign.text = "DREAM IT"
-	sign.font_size = 256
-	sign.pixel_size = 0.012
-	sign.modulate = Color(0.45, 0.9, 1.0)
-	sign.outline_modulate = Color(0.05, 0.2, 0.35)
-	sign.outline_size = 24
-	sign.shaded = false
-	sign.position = Vector3(0, 6.6, -D * 0.5 + 0.12)
-	add_child(sign)
+	# big 3D logo on the back wall
+	var logo := Look.model("logo")
+	logo.scale = Vector3.ONE * 1.9
+	logo.position = Vector3(-0.6, 6.5, -D * 0.5 + 0.35)
+	add_child(logo)
 	var sub := Label3D.new()
-	sub.text = "BUILD ANYTHING · TEST EVERYTHING"
+	sub.text = "BUILD ANYTHING  ·  TEST EVERYTHING"
 	sub.font_size = 96
-	sub.pixel_size = 0.008
+	sub.pixel_size = 0.007
 	sub.modulate = Color(1, 0.8, 0.35)
-	sub.outline_size = 12
+	sub.outline_size = 0
 	sub.shaded = false
-	sub.position = Vector3(0, 5.3, -D * 0.5 + 0.12)
+	sub.position = Vector3(0, 5.0, -D * 0.5 + 0.12)
 	add_child(sub)
 	var neon := OmniLight3D.new()
 	neon.light_color = Color(0.4, 0.85, 1.0)
@@ -342,20 +336,24 @@ func _build_stations() -> void:
 	var green := place("button_green", Vector3(7.6, 0, 5.4), -20.0, true, true)
 	green_cap = Look.pivotize(green, "cap")
 	Interactable.make(self, Vector3(0.7, 0.4, 0.7), Vector3(7.6, 1.15, 5.4), "TEST your build in the desert", func(_p): _press_test())
-	_sign("BUILD", Vector3(-7.6, 2.3, 5.4), Color(1, 0.3, 0.25))
-	_sign("TEST", Vector3(7.6, 2.3, 5.4), Color(0.35, 1, 0.45))
+	_sign("BUILD MODE", "Zero gravity on / off", Vector3(-7.6, 0, 5.4), 20.0, Color(1, 0.32, 0.25))
+	_sign("TEST", "Take your builds to the desert", Vector3(7.6, 0, 5.4), -20.0, Color(0.35, 1, 0.5))
 
-func _sign(text: String, pos: Vector3, c: Color) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 120
-	l.pixel_size = 0.006
-	l.modulate = c
-	l.outline_size = 16
-	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	l.shaded = false
-	l.position = pos
-	add_child(l)
+## A sign board on two steel posts behind a button pedestal.
+func _sign(title: String, sub: String, pos: Vector3, rot: float, c: Color) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = rot
+	add_child(root)
+	var board := Look.sign_board(title, sub, c, 1.9, 0.62)
+	board.position = Vector3(0, 2.2, -0.45)
+	root.add_child(board)
+	var b := Look.Builder.new()
+	for x in [-0.8, 0.8]:
+		Look.chamfer_box(b, Vector3(0.06, 1.95, 0.06), 0.01, Vector3(x, 0.97, -0.5))
+	var posts := MeshInstance3D.new()
+	posts.mesh = b.commit(Look.mat(Color("3a4450"), 0.5, 0.7))
+	root.add_child(posts)
 
 func _bench_tool(id: String, pos: Vector3) -> void:
 	var m := Look.model(id)
@@ -367,12 +365,23 @@ func _bench_tool(id: String, pos: Vector3) -> void:
 	if id in ["saw", "crowbar", "wrench", "torch"]:
 		m.position.y = pos.y + 0.03
 	var info: Dictionary = preload("res://scripts/tools.gd").TOOL_INFO[id]
-	var it := Interactable.make(self, Vector3(0.22, 0.25, 0.4), pos + Vector3(0, 0.08, 0), "Take " + info.name, Callable())
+	var it := Interactable.make(self, Vector3(0.22, 0.25, 0.4), pos + Vector3(0, 0.08, 0), "Take the " + info.name, Callable())
+	_bench_tools[id] = [m, it]
 	it.used.connect(func(p):
 		p.give_tool(id)
-		m.visible = false
-		it.queue_free()
+		hide_bench_tool(id)
 		Game.notify("Picked up the %s. %s" % [info.name, info.hint], Color(1, 0.9, 0.6)))
+
+var _bench_tools := {}
+
+func hide_bench_tool(id: String) -> void:
+	if not _bench_tools.has(id):
+		return
+	var e: Array = _bench_tools[id]
+	e[0].visible = false
+	if is_instance_valid(e[1]):
+		e[1].queue_free()
+	_bench_tools.erase(id)
 
 func _press_cap(cap: Node3D) -> void:
 	Sfx.play("button_press", cap.global_position, 0.0)
@@ -388,7 +397,7 @@ func _press_build() -> void:
 
 func _press_test() -> void:
 	_press_cap(green_cap)
-	Game.hud.open_test_menu()
+	Game.menus.open_test_menu()
 
 # ------------------------------------------------------------------ zero-g haze
 

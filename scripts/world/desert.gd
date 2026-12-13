@@ -35,7 +35,7 @@ func make_environment() -> Environment:
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
 	sm.sky_top_color = Color(0.22, 0.48, 0.82)
-	sm.sky_horizon_color = Color(0.86, 0.8, 0.7)
+	sm.sky_horizon_color = Color(0.78, 0.74, 0.68)
 	sm.ground_horizon_color = Color(0.86, 0.78, 0.66)
 	sm.ground_bottom_color = Color(0.6, 0.5, 0.4)
 	sm.sun_angle_max = 20.0
@@ -43,13 +43,14 @@ func make_environment() -> Environment:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.8
+	e.ambient_light_energy = 0.55
+	e.tonemap_exposure = 0.9
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.glow_enabled = true
 	e.glow_intensity = 0.4
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.86, 0.78, 0.66)
-	e.fog_density = 0.0011
+	e.fog_density = 0.0005
 	e.fog_aerial_perspective = 0.4
 	e.ssao_enabled = false
 	env = e
@@ -95,8 +96,8 @@ func _build_terrain() -> void:
 			hs[iz * (n + 1) + ix] = height(-half + ix * CELL, -half + iz * CELL)
 	var b := Look.Builder.new()
 	b.jitter = 0.05
-	var sand := Color("d9b77f")
-	var sand_dark := Color("c49a62")
+	var sand := Color("cfa66a")
+	var sand_dark := Color("b98850")
 	var rock := Color("b0704a")
 	var wet := Color("9c8562")
 	for iz in n:
@@ -149,8 +150,8 @@ void fragment() {
 	NORMAL = n;
 	float crest = smoothstep(0.85, 1.0, dot(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
 	ALBEDO = mix(deep.rgb * 0.9, deep.rgb * 1.25, crest);
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.7;
+	ROUGHNESS = 0.28;
+	SPECULAR = 0.35;
 	ALPHA = deep.a;
 }
 """
@@ -343,7 +344,7 @@ func _build_runway() -> void:
 		l.font_size = 256
 		l.pixel_size = 0.05
 		l.modulate = Color(0.95, 0.95, 0.92)
-		l.rotation_degrees = Vector3(-90, 90 if e[1] == "09" else -90, 0)
+		l.rotation_degrees = Vector3(-90, -90 if e[1] == "09" else 90, 0)
 		l.position = Vector3(e[0], BASE + 0.09, r.get_center().y)
 		add_child(l)
 	place("hangar", Vector3(260, BASE, 240), 180.0, true)

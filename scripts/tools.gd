@@ -3,14 +3,22 @@ extends Node
 ## hand saw, crowbar, paint gun, wrench. Owned by the player; driven from player._physics_process.
 
 const TOOL_INFO := {
-	"grabber": {"name": "Beam Grabber", "hint": "Hold LMB grab · Wheel distance · R+mouse rotate · T straighten · RMB fling · F anchor"},
-	"hammer": {"name": "Hammer & Nails", "hint": "Hold LMB to hold a nail · RMB to hammer (3 hits) · RMB on hot metal bends it"},
-	"drill": {"name": "Drill & Screws", "hint": "Hold LMB on a part to drive a screw into whatever is behind it"},
-	"torch": {"name": "Welding Torch", "hint": "Hold LMB on touching metal parts to weld · also heats metal"},
-	"saw": {"name": "Hand Saw", "hint": "Hold LMB on wood/plastic/foam to cut it where you aim"},
-	"crowbar": {"name": "Crowbar", "hint": "Hold LMB on a part to pry it loose (removes its nails/screws/welds)"},
-	"paint_gun": {"name": "Paint Gun", "hint": "LMB paint a part · Ctrl+LMB paint the whole build · RMB next color"},
-	"wrench": {"name": "Wrench", "hint": "LMB engine/wheel power 100→25% · RMB reverse direction"},
+	"grabber": {"name": "Beam Grabber", "hint": "Hold LMB grab · Wheel distance · R+mouse rotate · T straighten · RMB fling · F anchor",
+		"keys": [["LMB", "hold to grab"], ["WHEEL", "distance"], [["R", "MOUSE"], "rotate"], ["T", "straighten"], ["RMB", "fling"], ["F", "anchor"]]},
+	"hammer": {"name": "Hammer & Nails", "hint": "Hold LMB to hold a nail · RMB to hammer (3 hits) · RMB on hot metal bends it",
+		"keys": [["LMB", "hold a nail"], ["RMB", "hammer it ×3"], ["RMB", "on hot metal: bend"]]},
+	"drill": {"name": "Drill & Screws", "hint": "Hold LMB on a part to drive a screw into whatever is behind it",
+		"keys": [["LMB", "hold: drive a screw through"]]},
+	"torch": {"name": "Welding Torch", "hint": "Hold LMB on touching metal parts to weld · also heats metal",
+		"keys": [["LMB", "hold: weld metal seams / heat metal"]]},
+	"saw": {"name": "Hand Saw", "hint": "Hold LMB on wood/plastic/foam to cut it where you aim",
+		"keys": [["LMB", "hold: cut where you aim"]]},
+	"crowbar": {"name": "Crowbar", "hint": "Hold LMB on a part to pry it loose (removes its nails/screws/welds)",
+		"keys": [["LMB", "hold: pry a part loose"]]},
+	"paint_gun": {"name": "Paint Gun", "hint": "LMB paint a part · Ctrl+LMB paint the whole build · RMB next color",
+		"keys": [["LMB", "paint part"], [["CTRL", "LMB"], "paint build"], ["RMB", "next colour"]]},
+	"wrench": {"name": "Wrench", "hint": "LMB engine/wheel power 100→25% · RMB reverse direction",
+		"keys": [["LMB", "power 100→25%"], ["RMB", "reverse"]]},
 }
 const REACH := 3.6
 

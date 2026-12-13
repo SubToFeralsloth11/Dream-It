@@ -420,6 +420,47 @@ static func add_static_collision(root: Node3D, layer := 1, convex := false) -> S
 
 static var _shape_cache := {}
 
+## Workshop sign: dark chamfered board with a glowing colour strip, bold title and optional subtitle.
+## The labels are reachable as board.get_meta("title") / board.get_meta("sub").
+static func sign_board(title: String, sub: String, color: Color, width := 2.0, height := 0.7) -> Node3D:
+	var root := Node3D.new()
+	var b := Look.Builder.new()
+	b.jitter = 0.03
+	chamfer_box(b, Vector3(width, height, 0.06), 0.03)
+	var mi := MeshInstance3D.new()
+	mi.mesh = b.commit(mat(Color("16202b"), 0.6, 0.3))
+	root.add_child(mi)
+	var sb := Look.Builder.new()
+	sb.jitter = 0.0
+	chamfer_box(sb, Vector3(width - 0.08, 0.04, 0.02), 0.008, Vector3(0, -height * 0.5 + 0.06, 0.035))
+	chamfer_box(sb, Vector3(0.05, height - 0.14, 0.02), 0.008, Vector3(-width * 0.5 + 0.07, 0, 0.035))
+	var strip := MeshInstance3D.new()
+	strip.mesh = sb.commit(glow(color, 2.5))
+	root.add_child(strip)
+	var t := Label3D.new()
+	t.text = title
+	t.font_size = 96
+	t.pixel_size = height * 0.0036 if sub != "" else height * 0.0052
+	t.modulate = color.lerp(Color.WHITE, 0.25)
+	t.outline_size = 0
+	t.shaded = false
+	t.position = Vector3(0.04, height * (0.12 if sub != "" else 0.0), 0.036)
+	root.add_child(t)
+	var s := Label3D.new()
+	s.text = sub
+	s.font_size = 48
+	s.pixel_size = height * 0.0026
+	s.modulate = Color(0.85, 0.9, 1.0)
+	s.outline_size = 0
+	s.shaded = false
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD
+	s.width = (width - 0.3) / s.pixel_size
+	s.position = Vector3(0.04, -height * 0.2, 0.036)
+	root.add_child(s)
+	root.set_meta("title", t)
+	root.set_meta("sub", s)
+	return root
+
 ## Recolor all surfaces of meshes below `root` whose material has emission (e.g. glowing lamps).
 static func set_emission(root: Node, color: Color, energy: float) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):

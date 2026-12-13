@@ -72,6 +72,7 @@ func _style(bg: Color, border := Color(0, 0, 0, 0), radius := 8, bw := 2) -> Sty
 	s.border_color = border
 	s.set_border_width_all(bw if border.a > 0.0 else 0)
 	s.set_corner_radius_all(radius)
+	s.corner_detail = 1
 	s.content_margin_left = 10
 	s.content_margin_right = 10
 	s.content_margin_top = 6
@@ -89,17 +90,26 @@ func _build_ui() -> void:
 	th.default_font_size = 24
 	root.theme = th
 	# header
+	if ResourceLoader.exists("res://assets/ui/logo.png"):
+		var logo := TextureRect.new()
+		logo.texture = load("res://assets/ui/logo.png")
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		logo.position = Vector2(20, 12)
+		logo.size = Vector2(300, 79)
+		root.add_child(logo)
 	var title := Label.new()
-	title.text = "DREAM IT  //  PARTS DISPENSER"
+	title.text = "PARTS DISPENSER"
+	title.add_theme_font_override("font", UIKit.font("Bold"))
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", CYAN)
-	title.position = Vector2(28, 14)
+	title.position = Vector2(340, 12)
 	root.add_child(title)
 	var free := Label.new()
 	free.text = "ALL PARTS FREE  ·  CLICK TO ORDER  ·  DELIVERED BY PIPE"
 	free.add_theme_font_size_override("font_size", 20)
 	free.add_theme_color_override("font_color", Color(1, 0.8, 0.35))
-	free.position = Vector2(30, 64)
+	free.position = Vector2(342, 60)
 	root.add_child(free)
 	var line := ColorRect.new()
 	line.color = Color(CYAN, 0.5)

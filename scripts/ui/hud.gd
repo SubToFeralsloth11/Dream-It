@@ -1,438 +1,386 @@
 extends CanvasLayer
-## On-screen UI: crosshair + hold-progress ring, target info, prompts, hotbar, tool hints,
-## notifications, zero-g banner, vehicle gauges, help, pause menu, test-site picker, fades.
+## In-game overlay: crosshair + hold-progress ring, target card (part icon, mass, heat), key prompts,
+## icon hotbar, keycap tool hints, mode badge, zero-g banner, notifications, vehicle gauges.
 
-const CYAN := Color(0.4, 0.88, 1.0)
+const C := UIKit.CYAN
 
 var root: Control
 var _cross: Control
-var _target: Label
-var _prompt: Label
-var _hint: Label
+var _target_card: PanelContainer
+var _target_icon: TextureRect
+var _target_name: Label
+var _target_info: Label
+var _prompt: HBoxContainer
+var _prompt_label: Label
 var _hotbar: HBoxContainer
+var _slot_name: Label
+var _hints: VBoxContainer
+var _hint_tool := ""
 var _notes: VBoxContainer
-var _banner: Label
-var _gauges: Label
-var _help: PanelContainer
-var _pause: PanelContainer
-var _test: PanelContainer
-var _fade: ColorRect
-var _title: Control
+var _badge: PanelContainer
+var _badge_title: Label
+var _badge_sub: Label
+var _banner: Control
+var _gauges: Control
+var _drive_hints: Control
+var _fps: Label
 var _progress := -1.0
 var _cross_hot := false
 var _last_slots := []
 var _last_slot := -1
+var _icons := {}
 
 func _ready() -> void:
 	Game.hud = self
 	layer = 10
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UIKit.fill(root)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UIKit.theme()
 	add_child(root)
-	var th := Theme.new()
-	th.default_font_size = 18
-	root.theme = th
+	# crosshair
 	_cross = Control.new()
-	_cross.set_anchors_preset(Control.PRESET_CENTER)
+	UIKit.pin(_cross, Vector2(0.5, 0.5), Vector2.ZERO, Vector2.ZERO)
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cross.draw.connect(_draw_cross)
 	root.add_child(_cross)
-	_target = _label(18, Color(1, 1, 1, 0.92))
-	_target.set_anchors_preset(Control.PRESET_CENTER)
-	_target.position = Vector2(-300, 34)
-	_target.size = Vector2(600, 60)
-	_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt = _label(22, Color(1, 0.9, 0.5))
-	_prompt.set_anchors_preset(Control.PRESET_CENTER)
-	_prompt.position = Vector2(-300, 80)
-	_prompt.size = Vector2(600, 40)
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint = _label(16, Color(0.85, 0.92, 1.0, 0.85))
-	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.position = Vector2(-500, -118)
-	_hint.size = Vector2(1000, 26)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# target card under the crosshair
+	_target_card = PanelContainer.new()
+	_target_card.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.05, 0.09, 0.72), Color(C, 0.35), 10, 1))
+	_target_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.pin(_target_card, Vector2(0.5, 0.5), Vector2(-210, 46), Vector2(420, 0))
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 10)
+	_target_card.add_child(th)
+	_target_icon = TextureRect.new()
+	_target_icon.custom_minimum_size = Vector2(92, 46)
+	_target_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_target_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	th.add_child(_target_icon)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 0)
+	th.add_child(tv)
+	_target_name = UIKit.label("", 19, Color.WHITE, "SemiBold")
+	tv.add_child(_target_name)
+	_target_info = UIKit.label("", 15, UIKit.DIM)
+	tv.add_child(_target_info)
+	root.add_child(_target_card)
+	_target_card.visible = false
+	# use prompt
+	_prompt = HBoxContainer.new()
+	_prompt.alignment = BoxContainer.ALIGNMENT_CENTER
+	_prompt.add_theme_constant_override("separation", 8)
+	UIKit.pin(_prompt, Vector2(0.5, 0.5), Vector2(-300, 40), Vector2(600, 34))
+	_prompt.add_child(UIKit.keycap("E", 30))
+	_prompt_label = UIKit.shadowed(UIKit.label("", 21, UIKit.AMBER, "SemiBold"))
+	_prompt.add_child(_prompt_label)
+	root.add_child(_prompt)
+	_prompt.visible = false
+	# hotbar
+	_slot_name = UIKit.shadowed(UIKit.label("", 20, Color.WHITE, "SemiBold"))
+	_slot_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIKit.pin(_slot_name, Vector2(0.5, 1.0), Vector2(-300, -132), Vector2(600, 28))
+	root.add_child(_slot_name)
 	_hotbar = HBoxContainer.new()
-	_hotbar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_hotbar.position = Vector2(-300, -86)
-	_hotbar.size = Vector2(600, 70)
 	_hotbar.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hotbar.add_theme_constant_override("separation", 6)
+	_hotbar.add_theme_constant_override("separation", 8)
 	_hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.pin(_hotbar, Vector2(0.5, 1.0), Vector2(-450, -100), Vector2(900, 84))
 	root.add_child(_hotbar)
+	# tool hints (bottom left)
+	_hints = VBoxContainer.new()
+	_hints.add_theme_constant_override("separation", 6)
+	_hints.alignment = BoxContainer.ALIGNMENT_END
+	UIKit.pin(_hints, Vector2(0, 1), Vector2(26, -260), Vector2(420, 236))
+	_hints.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hints)
+	# mode badge (top left)
+	_badge = PanelContainer.new()
+	_badge.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.05, 0.09, 0.75), Color(C, 0.5), 12, 2))
+	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.pin(_badge, Vector2(0, 0), Vector2(22, 20), Vector2(0, 0))
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", -2)
+	_badge.add_child(bv)
+	_badge_title = UIKit.label("GARAGE", 22, Color.WHITE, "Bold")
+	_badge_sub = UIKit.label("GRAVITY ON", 15, UIKit.DIM, "SemiBold")
+	bv.add_child(_badge_title)
+	bv.add_child(_badge_sub)
+	root.add_child(_badge)
+	var keys := UIKit.hint_row([["F1", "controls"], ["ESC", "menu"]], 22, 14)
+	keys.modulate = Color(1, 1, 1, 0.6)
+	UIKit.pin(keys, Vector2(0, 0), Vector2(26, 92), Vector2(300, 24))
+	root.add_child(keys)
+	_fps = UIKit.label("", 13, UIKit.DIM)
+	UIKit.pin(_fps, Vector2(1, 1), Vector2(-90, -24), Vector2(80, 20))
+	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(_fps)
+	# notifications (top right)
 	_notes = VBoxContainer.new()
-	_notes.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_notes.position = Vector2(-520, 20)
-	_notes.size = Vector2(500, 300)
-	_notes.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_notes.add_theme_constant_override("separation", 6)
+	UIKit.pin(_notes, Vector2(1, 0), Vector2(-500, 20), Vector2(480, 400))
 	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_notes)
-	_banner = _label(30, CYAN)
-	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_banner.position = Vector2(-300, 18)
-	_banner.size = Vector2(600, 50)
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.text = "◆ ZERO-G BUILD MODE ◆"
+	# zero-g banner
+	_banner = Control.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.pin(_banner, Vector2(0.5, 0.0), Vector2(-500, 110), Vector2(1000, 140))
+	root.add_child(_banner)
 	_banner.visible = false
-	_banner.add_theme_constant_override("outline_size", 8)
-	_banner.add_theme_color_override("font_outline_color", Color(0.02, 0.1, 0.25))
-	_gauges = _label(22, Color(0.9, 1.0, 0.9))
-	_gauges.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_gauges.position = Vector2(28, -150)
-	_gauges.size = Vector2(420, 130)
-	var top_hint := _label(15, Color(1, 1, 1, 0.5))
-	top_hint.position = Vector2(20, 16)
-	top_hint.text = "F1 controls · Esc menu"
-	_build_help()
-	_build_pause()
-	_build_test()
-	_fade = ColorRect.new()
-	_fade.color = Color(1, 1, 1, 0)
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_fade)
-	_build_title()
+	# vehicle gauges
+	_gauges = Gauges.new()
+	UIKit.pin(_gauges, Vector2(1, 1), Vector2(-330, -300), Vector2(300, 270))
+	root.add_child(_gauges)
+	_drive_hints = VBoxContainer.new()
+	_drive_hints.add_theme_constant_override("separation", 6)
+	UIKit.pin(_drive_hints, Vector2(0, 1), Vector2(26, -230), Vector2(520, 210))
+	root.add_child(_drive_hints)
+	_gauges.visible = false
+	_drive_hints.visible = false
 	Game.notified.connect(_on_note)
-	Game.build_mode_changed.connect(func(on): _banner.visible = on)
+	Game.build_mode_changed.connect(_on_build_mode)
+	Game.area_changed.connect(func(_a): _update_badge())
+	_update_badge()
 
-func _label(size: int, c: Color) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", c)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
-	l.add_theme_constant_override("shadow_offset_x", 2)
-	l.add_theme_constant_override("shadow_offset_y", 2)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(l)
-	return l
+func _icon(path: String) -> Texture2D:
+	if not _icons.has(path):
+		_icons[path] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[path]
 
-func _panel(w: float, h: float) -> PanelContainer:
+# ------------------------------------------------------------------ badge + banner
+
+func _update_badge() -> void:
+	if Game.area == "desert":
+		_badge_title.text = "TEST SITE"
+		_badge_sub.text = (Game.main.test_dest_name() if Game.main else "DESERT") + "  ·  G returns"
+		_badge.add_theme_stylebox_override("panel", UIKit.slant(Color(0.08, 0.05, 0.02, 0.75), Color(UIKit.AMBER, 0.6), 12, 2))
+	elif Game.build_mode:
+		_badge_title.text = "ZERO-G BUILD"
+		_badge_sub.text = "W fly · SPACE up · SHIFT down"
+		_badge.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.08, 0.16, 0.8), C, 12, 2))
+	else:
+		_badge_title.text = "GARAGE"
+		_badge_sub.text = "GRAVITY ON"
+		_badge.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.05, 0.09, 0.75), Color(C, 0.4), 12, 2))
+
+func _on_build_mode(on: bool) -> void:
+	_update_badge()
+	for c in _banner.get_children():
+		c.queue_free()
+	var col := C if on else UIKit.AMBER
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.03, 0.07, 0.12, 0.94)
-	s.border_color = CYAN
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(10)
-	s.content_margin_left = 28
-	s.content_margin_right = 28
-	s.content_margin_top = 22
-	s.content_margin_bottom = 22
-	p.add_theme_stylebox_override("panel", s)
-	p.set_anchors_preset(Control.PRESET_CENTER)
-	p.position = Vector2(-w * 0.5, -h * 0.5)
-	p.custom_minimum_size = Vector2(w, h)
-	p.visible = false
-	root.add_child(p)
-	return p
-
-func _button(text: String, cb: Callable, c := CYAN) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(0, 48)
-	b.add_theme_font_size_override("font_size", 22)
-	var n := StyleBoxFlat.new()
-	n.bg_color = Color(c, 0.14)
-	n.border_color = Color(c, 0.6)
-	n.set_border_width_all(2)
-	n.set_corner_radius_all(8)
-	var h := n.duplicate()
-	h.bg_color = Color(c, 0.35)
-	b.add_theme_stylebox_override("normal", n)
-	b.add_theme_stylebox_override("hover", h)
-	b.add_theme_stylebox_override("pressed", h)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.pressed.connect(func():
-		Sfx.play("click", null, -4.0)
-		cb.call())
-	return b
-
-func _build_help() -> void:
-	_help = _panel(820, 600)
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 19)
-	l.text = """DREAM IT · CONTROLS
-
-MOVE  WASD · Space jump · Ctrl sprint · E use / sit / get out
-ZERO-G  press the red BUILD button: W flies where you look, Space up, Shift down
-TOOLS  1-9 or mouse wheel to switch · take more tools from the workbench
-
-BEAM GRABBER  hold LMB to grab · wheel = distance · hold R + mouse = rotate
-              T = straighten to 45° · RMB = fling · F = anchor in place
-HAMMER        hold LMB to hold a nail on a part, tap RMB 3× to drive it through
-DRILL         hold LMB to sink a screw through into the part behind
-TORCH         hold LMB where two metal parts touch to weld (also heats metal)
-SAW           hold LMB on wood/plastic/foam stock to cut it where you aim
-CROWBAR       hold LMB to pry a part off (removes its fasteners)
-PAINT GUN     LMB paint · Ctrl+LMB paint the whole build · RMB next color
-WRENCH        LMB power 100→25% · RMB reverse direction
-
-ORDER PARTS at the terminal on the workbench (aim + click). They drop from the pipe.
-CUTTERS: drop stock in the hopper, choose shape + length, CUT.
-FORGE: hold metal in the fire till it glows, then smack it on the anvil to bend it.
-TEST: green TEST button. In a seat: W/S throttle, A/D steer, Space brake/climb,
-      Shift descend, arrows pitch/roll, F rockets, H horn, L lights, G back to garage.
-F5 save garage · F9 load garage"""
-	_help.add_child(l)
-
-func _build_pause() -> void:
-	_pause = _panel(480, 520)
+	p.add_theme_stylebox_override("panel", UIKit.slant(Color(0.01, 0.04, 0.1, 0.82), col, 22, 3))
+	UIKit.fill(p)
+	_banner.add_child(p)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	_pause.add_child(v)
-	var t := Label.new()
-	t.text = "DREAM IT"
-	t.add_theme_font_size_override("font_size", 44)
-	t.add_theme_color_override("font_color", CYAN)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	p.add_child(v)
+	var t := UIKit.shadowed(UIKit.label("◆  ZERO-G ENGAGED  ◆" if on else "◆  GRAVITY RESTORED  ◆", 52, col, "Bold"), 10)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	v.add_child(_button("Resume", close_menus))
-	v.add_child(_button("Controls", func():
-		_pause.visible = false
-		_help.visible = true))
-	v.add_child(_button("Save garage (F5)", func(): Game.main.save_garage()))
-	v.add_child(_button("Load garage (F9)", func(): Game.main.load_garage()))
-	v.add_child(_button("Back to garage", func():
-		close_menus()
-		Game.main.return_to_garage()))
-	var sl := Label.new()
-	sl.text = "Mouse sensitivity"
-	v.add_child(sl)
-	var s := HSlider.new()
-	s.min_value = 0.0006
-	s.max_value = 0.006
-	s.step = 0.0001
-	s.value = Game.mouse_sensitivity
-	s.value_changed.connect(func(x): Game.mouse_sensitivity = x)
-	v.add_child(s)
-	var vl := Label.new()
-	vl.text = "Volume"
-	v.add_child(vl)
-	var vs := HSlider.new()
-	vs.min_value = 0.0
-	vs.max_value = 1.0
-	vs.step = 0.05
-	vs.value = 1.0
-	vs.value_changed.connect(func(x): AudioServer.set_bus_volume_db(0, linear_to_db(maxf(x, 0.001))))
-	v.add_child(vs)
-	v.add_child(_button("Quit", func():
-		Game.main.save_garage()
-		get_tree().quit(), Color(1, 0.5, 0.4)))
-
-func _build_test() -> void:
-	_test = _panel(620, 470)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	_test.add_child(v)
-	var t := Label.new()
-	t.text = "TEST YOUR BUILD"
-	t.add_theme_font_size_override("font_size", 36)
-	t.add_theme_color_override("font_color", Color(0.4, 1.0, 0.5))
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
-	var s := Label.new()
-	s.text = "Every build of 2+ parts comes with you. Pick a spot:"
+	var s := UIKit.label("Everything in the garage floats. Swim where you look." if on else "Heads up: everything is falling.", 20, Color.WHITE)
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(s)
-	v.add_child(_button("🏁  Race Track  (cars, karts, monster trucks)", func(): _go("track"), Color(1, 0.45, 0.35)))
-	v.add_child(_button("✈  Runway  (planes, helicopters, rockets)", func(): _go("runway"), Color(0.4, 0.8, 1.0)))
-	v.add_child(_button("⚓  Beach  (boats, rafts, seaplanes)", func(): _go("beach"), Color(0.4, 1.0, 0.85)))
-	v.add_child(_button("🏜  Open Desert  (anything)", func(): _go("desert"), Color(1, 0.85, 0.4)))
-	v.add_child(_button("Cancel", close_menus, Color(0.7, 0.7, 0.7)))
-
-func _go(dest: String) -> void:
-	close_menus()
-	Game.main.test_trip(dest)
-
-func _build_title() -> void:
-	_title = Control.new()
-	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_title)
-	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.05, 0.1, 0.85)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title.add_child(bg)
-	var t := Label.new()
-	t.text = "DREAM IT"
-	t.add_theme_font_size_override("font_size", 120)
-	t.add_theme_color_override("font_color", CYAN)
-	t.add_theme_constant_override("outline_size", 16)
-	t.add_theme_color_override("font_outline_color", Color(0.02, 0.15, 0.3))
-	t.set_anchors_preset(Control.PRESET_CENTER)
-	t.position = Vector2(-500, -150)
-	t.size = Vector2(1000, 160)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_child(t)
-	var s := Label.new()
-	s.text = "Order parts at the terminal · hit the red BUILD button for zero-g · build anything · TEST it"
-	s.add_theme_font_size_override("font_size", 22)
-	s.add_theme_color_override("font_color", Color(1, 0.85, 0.45))
-	s.set_anchors_preset(Control.PRESET_CENTER)
-	s.position = Vector2(-600, 20)
-	s.size = Vector2(1200, 40)
-	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_child(s)
-	var tw := create_tween()
-	tw.tween_interval(2.4)
-	tw.tween_property(_title, "modulate:a", 0.0, 1.2)
-	tw.tween_callback(_title.hide)
-
-# ------------------------------------------------------------------ menus
-
-func menu_open() -> bool:
-	return _pause.visible or _help.visible or _test.visible
-
-func _set_menu_mode(on: bool) -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_CAPTURED
-	if Game.player:
-		Game.player.input_locked = on
-		if on:
-			Game.player.tools.cancel()
-
-func open_test_menu() -> void:
-	if Game.area != "garage":
-		return
-	_test.visible = true
-	_set_menu_mode(true)
-
-func close_menus() -> void:
-	_pause.visible = false
-	_help.visible = false
-	_test.visible = false
-	_set_menu_mode(false)
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
-		if menu_open():
-			close_menus()
-		else:
-			_pause.visible = true
-			_set_menu_mode(true)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("help"):
-		if _help.visible:
-			close_menus()
-		else:
-			_help.visible = true
-			_set_menu_mode(true)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("save_build"):
-		Game.main.save_garage()
-	elif event.is_action_pressed("load_build"):
-		Game.main.load_garage()
-	elif event is InputEventMouseButton and event.pressed and not menu_open() and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-
-func fade(to: float, time: float, color := Color.WHITE) -> void:
-	_fade.color = Color(color.r, color.g, color.b, _fade.color.a)
-	var tw := create_tween()
-	tw.tween_property(_fade, "color:a", to, time)
-	await tw.finished
+	_banner.visible = true
+	_banner.modulate = Color(1, 1, 1, 0)
+	_banner.scale = Vector2(1.15, 1.15)
+	_banner.pivot_offset = Vector2(500, 70)
+	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_banner, "modulate:a", 1.0, 0.25)
+	tw.tween_property(_banner, "scale", Vector2.ONE, 0.4)
+	tw.chain().tween_interval(1.8)
+	tw.chain().tween_property(_banner, "modulate:a", 0.0, 0.6)
+	tw.chain().tween_callback(func(): _banner.visible = false)
 
 # ------------------------------------------------------------------ notifications
 
 func _on_note(text: String, color: Color) -> void:
 	var p := PanelContainer.new()
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.02, 0.05, 0.1, 0.78)
-	s.border_color = Color(color, 0.8)
-	s.border_width_left = 4
-	s.set_corner_radius_all(6)
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	s.content_margin_top = 6
-	s.content_margin_bottom = 6
-	p.add_theme_stylebox_override("panel", s)
+	p.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.05, 0.09, 0.84), Color(color, 0.7), 10, 1))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 17)
-	l.add_theme_color_override("font_color", color)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	var bar := ColorRect.new()
+	bar.color = color
+	bar.custom_minimum_size = Vector2(4, 0)
+	h.add_child(bar)
+	var l := UIKit.label(text, 17, color.lerp(Color.WHITE, 0.35))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
-	l.custom_minimum_size = Vector2(470, 0)
-	p.add_child(l)
+	l.custom_minimum_size = Vector2(430, 0)
+	h.add_child(l)
 	_notes.add_child(p)
 	while _notes.get_child_count() > 5:
 		_notes.get_child(0).free()
+	p.modulate = Color(1, 1, 1, 0)
 	var tw := p.create_tween()
-	tw.tween_interval(4.5)
-	tw.tween_property(p, "modulate:a", 0.0, 0.8)
+	tw.tween_property(p, "modulate:a", 1.0, 0.15)
+	tw.tween_interval(4.8)
+	tw.tween_property(p, "modulate:a", 0.0, 0.7)
 	tw.tween_callback(p.queue_free)
-	Sfx.play("notify", null, -16.0)
+	Sfx.play("notify", null, -18.0)
 
-# ------------------------------------------------------------------ per-frame
+# ------------------------------------------------------------------ per frame
 
 func _process(_delta: float) -> void:
 	var pl = Game.player
-	if pl == null:
+	if pl == null or not visible:
 		return
+	_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	var t: Dictionary = pl.target
 	_progress = pl.tools.progress()
+	var seated: bool = pl.seated != null
 	_cross_hot = t.get("inter") != null or (t.get("part") != null and t.get("dist", 99.0) < 4.0)
+	_cross.visible = not seated
 	_cross.queue_redraw()
-	# target + prompt
-	var tt := ""
-	var pr := ""
-	if pl.seated == null:
-		if t.get("inter"):
-			pr = "[E] " + t.inter.prompt if t.inter.screen == null else "Aim + click to use the screen · wheel scrolls"
-		elif t.get("part") and t.get("dist", 99.0) < 12.0:
-			tt = pl.tools.target_text(t)
-	_target.text = tt
-	_prompt.text = pr
-	# hotbar
+	# prompt / target card
+	var inter = t.get("inter")
+	if not is_instance_valid(inter):
+		inter = null
+	_prompt.visible = inter != null and not seated and inter.screen == null
+	if inter:
+		if inter.screen:
+			_prompt.get_child(0).kind = "LMB"
+			_prompt_label.text = "Use the screen  ·  wheel scrolls"
+		else:
+			_prompt.get_child(0).kind = "E"
+			_prompt_label.text = inter.prompt
+		_prompt.get_child(0).queue_redraw()
+	var pv = t.get("part")
+	var p: Part = pv if is_instance_valid(pv) else null
+	_target_card.visible = p != null and inter == null and not seated and t.get("dist", 99.0) < 12.0
+	if _target_card.visible:
+		_target_icon.texture = _icon("res://assets/icons/%s.png" % p.id)
+		_target_name.text = p.display_name()
+		var info: String = pl.tools.target_text(t)
+		var parts := info.split("  ·  ", false, 1)
+		_target_info.text = parts[1] if parts.size() > 1 else ""
+	# hotbar + hints
 	if pl.slots != _last_slots or pl.slot != _last_slot:
 		_last_slots = pl.slots.duplicate()
 		_last_slot = pl.slot
 		_rebuild_hotbar(pl)
-	_hint.text = "" if pl.seated else pl.tools.info(pl.current_tool()).hint
-	_hotbar.visible = pl.seated == null
-	# gauges
-	if pl.seated and is_instance_valid(pl.seated):
+	_hotbar.visible = not seated
+	_slot_name.visible = not seated
+	_hints.visible = not seated
+	var tool_id: String = pl.current_tool()
+	if tool_id != _hint_tool:
+		_hint_tool = tool_id
+		for c in _hints.get_children():
+			c.queue_free()
+		for pair in pl.tools.info(tool_id).get("keys", []):
+			_hints.add_child(UIKit.hint_row([pair], 26, 17))
+	# driving
+	_gauges.visible = seated
+	_drive_hints.visible = seated
+	if seated and is_instance_valid(pl.seated):
 		var a: Assembly = pl.seated.get_parent()
-		var spd := a.linear_velocity.length() * 3.6
-		var alt := a.global_position.y - (Game.DESERT_ORIGIN.y if Game.area == "desert" else 0.0)
-		_gauges.text = "SPEED  %d km/h\nALT  %.1f m\nTHROTTLE  %s\nE get out · G garage · H horn · L lights" % [spd, alt, _bar(a.controls.throttle)]
-	else:
-		_gauges.text = ""
+		_gauges.speed = a.linear_velocity.length() * 3.6
+		_gauges.alt = a.global_position.y - (Game.DESERT_ORIGIN.y if Game.area == "desert" else 0.0)
+		_gauges.throttle = a.controls.throttle
+		_gauges.boost = a.controls.boost
+		_gauges.queue_redraw()
+		if _drive_hints.get_child_count() == 0:
+			_build_drive_hints(a)
+	elif _drive_hints.get_child_count() > 0:
+		for c in _drive_hints.get_children():
+			c.queue_free()
 
-func _bar(v: float) -> String:
-	var n := int(round(absf(v) * 10.0))
-	return ("▮".repeat(n) + "▯".repeat(10 - n)) + (" R" if v < 0.0 else "")
+func _build_drive_hints(a: Assembly) -> void:
+	var rows := [[[["W", "S"], "throttle"], [["A", "D"], "steer"]]]
+	if a.has_fn("rotor") or a.has_fn("hover"):
+		rows.append([["SPACE", "climb"], ["SHIFT", "descend"]])
+	elif a.has_fn("wheel"):
+		rows.append([["SPACE", "brake"]])
+	if a.has_fn("flap") or a.has_fn("wing"):
+		rows.append([[["↑", "↓"], "pitch"], [["←", "→"], "roll"]])
+	if a.has_fn("rocket"):
+		rows.append([["F", "rocket boost"]])
+	rows.append([["H", "horn"], ["L", "lights"], ["E", "get out"]])
+	for r in rows:
+		_drive_hints.add_child(UIKit.hint_row(r, 26, 17))
 
 func _rebuild_hotbar(pl) -> void:
 	for c in _hotbar.get_children():
 		c.queue_free()
 	for i in pl.slots.size():
 		var id: String = pl.slots[i]
-		var p := PanelContainer.new()
-		var s := StyleBoxFlat.new()
 		var sel: bool = i == pl.slot
-		s.bg_color = Color(0.03, 0.08, 0.14, 0.85 if sel else 0.6)
-		s.border_color = CYAN if sel else Color(1, 1, 1, 0.25)
-		s.set_border_width_all(3 if sel else 1)
-		s.set_corner_radius_all(6)
-		s.content_margin_left = 10
-		s.content_margin_right = 10
-		s.content_margin_top = 6
-		s.content_margin_bottom = 6
-		p.add_theme_stylebox_override("panel", s)
+		var p := PanelContainer.new()
+		p.custom_minimum_size = Vector2(84, 84)
+		p.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.06, 0.12, 0.86 if sel else 0.6), C if sel else Color(1, 1, 1, 0.22), 12, 3 if sel else 1))
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l := Label.new()
-		l.text = "%d  %s" % [i + 1, pl.tools.info(id).name]
-		l.add_theme_font_size_override("font_size", 16)
-		l.add_theme_color_override("font_color", Color.WHITE if sel else Color(1, 1, 1, 0.6))
-		p.add_child(l)
+		var ic := TextureRect.new()
+		ic.texture = _icon("res://assets/icons/tool_%s.png" % id)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.modulate = Color.WHITE if sel else Color(1, 1, 1, 0.6)
+		p.add_child(ic)
+		var n := UIKit.shadowed(UIKit.label(str(i + 1), 16, UIKit.AMBER if sel else UIKit.DIM, "Bold"), 4)
+		n.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		n.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		p.add_child(n)
 		_hotbar.add_child(p)
+		if sel:
+			p.pivot_offset = Vector2(42, 42)
+			p.scale = Vector2(1.12, 1.12)
+			create_tween().tween_property(p, "scale", Vector2.ONE, 0.18)
+	_slot_name.text = pl.tools.info(pl.current_tool()).name.to_upper()
 
 func _draw_cross() -> void:
-	var c := Color(1, 1, 1, 0.9)
+	var col := Color(C, 0.95) if _cross_hot else Color(1, 1, 1, 0.85)
+	var gap := 7.0 if _cross_hot else 5.0
+	var ln := 7.0
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		_cross.draw_line(d * gap, d * (gap + ln), Color(0, 0, 0, 0.5), 4.0)
+		_cross.draw_line(d * gap, d * (gap + ln), col, 2.0)
+	_cross.draw_circle(Vector2.ZERO, 2.0, col)
 	if _cross_hot:
-		_cross.draw_arc(Vector2.ZERO, 11.0, 0, TAU, 24, Color(CYAN, 0.9), 2.0)
-	_cross.draw_circle(Vector2.ZERO, 2.5, c)
+		var pts := PackedVector2Array()
+		for i in 7:
+			var a := TAU * i / 6.0 + PI / 6.0
+			pts.append(Vector2(cos(a), sin(a)) * 19.0)
+		_cross.draw_polyline(pts, Color(C, 0.6), 1.5)
 	if _progress >= 0.0:
-		_cross.draw_arc(Vector2.ZERO, 20.0, 0, TAU, 32, Color(0, 0, 0, 0.5), 5.0)
-		_cross.draw_arc(Vector2.ZERO, 20.0, -PI * 0.5, -PI * 0.5 + TAU * _progress, 32, Color(1, 0.8, 0.3), 5.0)
+		_cross.draw_arc(Vector2.ZERO, 26.0, 0, TAU, 40, Color(0, 0, 0, 0.55), 6.0)
+		_cross.draw_arc(Vector2.ZERO, 26.0, -PI * 0.5, -PI * 0.5 + TAU * _progress, 40, UIKit.AMBER, 4.0)
+
+## Speedometer dial + altitude + throttle bar.
+class Gauges extends Control:
+	var speed := 0.0
+	var alt := 0.0
+	var throttle := 0.0
+	var boost := 0.0
+	func _draw() -> void:
+		var c := Vector2(size.x * 0.5, size.y * 0.52)
+		var r := 108.0
+		var a0 := deg_to_rad(150.0)
+		var a1 := deg_to_rad(390.0)
+		var bg := PackedVector2Array()
+		for i in 7:
+			var a := TAU * i / 6.0
+			bg.append(c + Vector2(cos(a), sin(a)) * (r + 22.0))
+		draw_colored_polygon(bg, Color(0.02, 0.05, 0.1, 0.78))
+		draw_polyline(bg, Color(UIKit.CYAN, 0.5), 2.0)
+		draw_arc(c, r, a0, a1, 48, Color(1, 1, 1, 0.12), 10.0)
+		var k := clampf(speed / 220.0, 0.0, 1.0)
+		draw_arc(c, r, a0, lerpf(a0, a1, k), 48, UIKit.CYAN if k < 0.75 else UIKit.AMBER, 10.0)
+		for i in 12:
+			var a := lerpf(a0, a1, i / 11.0)
+			draw_line(c + Vector2(cos(a), sin(a)) * (r - 16), c + Vector2(cos(a), sin(a)) * (r - 6), Color(1, 1, 1, 0.5), 2.0)
+		var na := lerpf(a0, a1, k)
+		draw_line(c, c + Vector2(cos(na), sin(na)) * (r - 12), UIKit.RED, 3.0)
+		draw_circle(c, 6.0, Color.WHITE)
+		var f := UIKit.font("Bold")
+		var s := "%d" % int(speed)
+		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+		draw_string(f, c + Vector2(-w * 0.5, 58), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color.WHITE)
+		draw_string(UIKit.font("SemiBold"), c + Vector2(-20, 80), "KM/H", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UIKit.DIM)
+		draw_string(UIKit.font("SemiBold"), c + Vector2(-58, -36), "ALT %.0f m" % alt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UIKit.AMBER)
+		# throttle bar
+		var bx := Rect2(size.x - 22, c.y - 90, 14, 180)
+		draw_rect(bx, Color(1, 1, 1, 0.12))
+		var tv := clampf(absf(throttle), 0.0, 1.0)
+		draw_rect(Rect2(bx.position.x, bx.end.y - bx.size.y * tv, bx.size.x, bx.size.y * tv), UIKit.GREEN if throttle >= 0.0 else UIKit.RED)
+		if boost > 0.0:
+			draw_string(f, Vector2(c.x - 40, c.y + 108), "BOOST!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UIKit.AMBER)
