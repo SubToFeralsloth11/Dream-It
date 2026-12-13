@@ -494,6 +494,8 @@ func _thrust(delta: float, c: Dictionary, frame: Basis, g: float, water: float) 
 		var on: bool = c.boost > 0.0
 		if on:
 			_force_at(-p.global_transform.basis.z * float(p.def.power) * p.power, p.world_center())
+			if is_driven():
+				Game.shake(0.03)
 		if p.fx:
 			p.fx.visible = on
 			p.fx.scale = Vector3.ONE * (1.2 + randf() * 0.4)
@@ -590,6 +592,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			_impact_cd = 0.12
 			var vol: float = clampf(linear_to_db(imp / (mass * 8.0)), -24.0, 3.0)
 			Sfx.play("impact_" + _impact_kind(p.cls()), pos, vol)
+			if imp > mass * 6.0:
+				Game.shake(clampf(imp / (mass * 30.0), 0.05, 0.6), pos)
 
 static func _impact_kind(cls: String) -> String:
 	match cls:

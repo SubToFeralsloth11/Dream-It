@@ -90,23 +90,16 @@ func _screen(dark := 0.0) -> Control:
 	return c
 
 func _side_shade(parent: Control) -> void:
-	var g := Gradient.new()
-	g.set_color(0, Color(0.01, 0.03, 0.07, 0.94))
-	g.set_color(1, Color(0.01, 0.03, 0.07, 0.0))
-	g.add_point(0.55, Color(0.01, 0.03, 0.07, 0.85))
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.width = 512
-	gt.height = 8
-	var tr := TextureRect.new()
-	tr.texture = gt
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	UIKit.pin(tr, Vector2(0, 0), Vector2.ZERO, Vector2(0, 0))
-	tr.anchor_bottom = 1.0
-	tr.offset_right = 1100
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(tr)
+	var cr := ColorRect.new()
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() { float a = 1.0 - smoothstep(0.25, 1.0, UV.x); COLOR = vec4(0.01, 0.03, 0.07, a * 0.93); }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	cr.material = m
+	cr.anchor_bottom = 1.0
+	cr.offset_right = 1100
+	cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(cr)
 
 func _menu_button(text: String, cb: Callable, accent := UIKit.CYAN) -> Button:
 	var b := Button.new()
@@ -255,12 +248,33 @@ func _build_title() -> void:
 	UIKit.pin(tag, Vector2(1, 1), Vector2(-520, -64), Vector2(490, 30))
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_title.add_child(tag)
+	_save_card = UIKit.label("", 17, UIKit.DIM)
+	_save_card.autowrap_mode = TextServer.AUTOWRAP_WORD
+	UIKit.pin(_save_card, Vector2(0, 1), Vector2(96, -110), Vector2(560, 80))
+	_title.add_child(_save_card)
 	var ver := UIKit.label("v0.2  ·  made in Godot", 14, UIKit.DIM)
 	UIKit.pin(ver, Vector2(1, 1), Vector2(-520, -34), Vector2(490, 20))
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_title.add_child(ver)
 
+var _save_card: Label
+
 func show_title(has_save: bool) -> void:
+	_save_card.text = ""
+	if has_save:
+		var data = JSON.parse_string(FileAccess.get_file_as_string("user://garage.json"))
+		if data is Dictionary:
+			var builds := 0
+			var biggest := 0
+			var loose := 0
+			for a in data.get("assemblies", []):
+				var n: int = a.get("parts", []).size()
+				if n >= 2:
+					builds += 1
+					biggest = maxi(biggest, n)
+				else:
+					loose += 1
+			_save_card.text = "YOUR GARAGE  ·  %d build%s (biggest %d parts)  ·  %d loose parts  ·  %d tools" % [builds, "" if builds == 1 else "s", biggest, loose, data.get("tools", []).size()]
 	_title.visible = true
 	_title.modulate.a = 0.0
 	create_tween().tween_property(_title, "modulate:a", 1.0, 0.6)
@@ -449,8 +463,8 @@ func _build_controls() -> void:
 	cols.add_theme_constant_override("separation", 40)
 	v.add_child(cols)
 	var groups := [
-		["MOVING", [[[["W", "A", "S", "D"], "walk / swim"]], [["SPACE", "jump · zero-g up"]], [["SHIFT", "zero-g down"]], [["CTRL", "sprint"]], [["E", "use · sit · get out"]], [["1", "9"], "pick tool"], [["WHEEL", "switch tool"]]]],
-		["BEAM GRABBER", [[["LMB", "hold to grab"]], [["WHEEL", "push / pull"]], [[["R", "MOUSE"], "rotate"]], [["T", "straighten 45°"]], [["RMB", "fling"]], [["F", "anchor in place"]]]],
+		["MOVING", [[[["W", "A", "S", "D"], "walk / swim"]], [["SPACE", "jump · zero-g up"]], [["SHIFT", "zero-g down"]], [["CTRL", "sprint"]], [["E", "use · sit · get out"]], [[["1", "9"], "pick tool"]], [["WHEEL", "switch tool"]]]],
+		["BEAM GRABBER", [[["LMB", "hold to grab"]], [["WHEEL", "push / pull"]], [[["R", "MOUSE"], "rotate"]], [["Q", "hold: 5 cm grid + 15° snap"]], [["T", "straighten 45°"]], [["RMB", "fling"]], [["F", "anchor in place"]]]],
 		["BUILDING", [[["LMB", "hammer: hold nail · drill · weld · saw · pry"]], [["RMB", "hammer: strike (×3)"]], [["RMB", "paint gun: next colour"]], [["LMB", "wrench: power"]], [["RMB", "wrench: reverse"]]]],
 		["DRIVING", [[[["W", "S"], "throttle"]], [[["A", "D"], "steer · yaw"]], [["SPACE", "brake · climb"]], [["SHIFT", "descend"]], [[["↑", "↓"], "pitch"]], [[["←", "→"], "roll"]], [["F", "rockets"]], [["H", "horn"]], [["L", "lights"]], [["G", "back to garage"]]]],
 	]

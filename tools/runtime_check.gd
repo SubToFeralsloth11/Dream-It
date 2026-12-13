@@ -114,6 +114,24 @@ func _run() -> void:
 	bar.bend_part(bp, 30.0)
 	await frames(2)
 	check(absf(bp.bend - 30.0) < 0.1 and bp.shapes.size() > 1, "hot bar bends (mesh + collision rebuilt)")
+	# beam grabber with Q grid snap: released part lands on the 5 cm grid
+	pl.global_position = Vector3(0, 2.0, 6.0)
+	pl._yaw = 0.0
+	pl._pitch = 0.0
+	pl.velocity = Vector3.ZERO
+	pl.select_slot(0)
+	var sp := spawn("plank", Vector3(0.013, 2.0 + pl.EYE, 3.0))
+	await frames(20)
+	check(pl.target.get("asm") == sp, "aim finds the floating plank")
+	Input.action_press("primary")
+	Input.action_press("snap")
+	await frames(60)
+	Input.action_release("primary")
+	await frames(2)
+	Input.action_release("snap")
+	var so: Vector3 = sp.global_position
+	var on_grid := so.distance_to(so.snapped(Vector3.ONE * 0.05)) < 0.002
+	check(on_grid, "Q grid snap places the part on the 5 cm grid (%s)" % str(so))
 	# gravity back on
 	Game.set_build_mode(false)
 	await frames(10)

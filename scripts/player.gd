@@ -22,6 +22,7 @@ var _pitch := 0.0
 var _step_t := 0.0
 var _screen_pos := Vector2(-1, -1)
 var input_locked := false
+var _shake := 0.0
 var spawn_point := Vector3(0, 0.1, 9)
 
 func _ready() -> void:
@@ -52,6 +53,21 @@ func _ready() -> void:
 	add_child(tools)
 	vm.set_tool("grabber")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func add_shake(amount: float) -> void:
+	_shake = minf(_shake + amount, 1.0)
+
+func _process(delta: float) -> void:
+	if _shake > 0.001:
+		var s := _shake * _shake
+		cam.h_offset = randf_range(-1, 1) * 0.06 * s
+		cam.v_offset = randf_range(-1, 1) * 0.06 * s
+		cam.rotation.z = randf_range(-1, 1) * 0.025 * s
+		_shake = maxf(0.0, _shake - delta * 2.2)
+	elif cam.h_offset != 0.0:
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
+		cam.rotation.z = 0.0
 
 func current_tool() -> String:
 	return slots[slot]

@@ -34,6 +34,15 @@ func _ready() -> void:
 func notify(text: String, color := Color(1, 1, 1)) -> void:
 	notified.emit(text, color)
 
+## Camera shake felt by the player, fading with distance from `pos` (null = always full strength).
+func shake(amount: float, pos = null) -> void:
+	if player == null:
+		return
+	var k := 1.0
+	if pos != null:
+		k = clampf(1.0 - player.global_position.distance_to(pos) / 14.0, 0.0, 1.0)
+	player.add_shake(amount * k)
+
 func set_build_mode(on: bool) -> void:
 	if on == build_mode:
 		return
@@ -82,7 +91,7 @@ func _setup_input() -> void:
 	_add_key("rotate_obj", [KEY_R])
 	_add_key("align_obj", [KEY_T])
 	_add_key("anchor", [KEY_F])
-	_add_key("drop_tool", [KEY_Q])
+	_add_key("snap", [KEY_Q])
 	_add_key("help", [KEY_F1])
 	_add_key("pause", [KEY_ESCAPE])
 	_add_key("pitch_up", [KEY_UP])

@@ -438,6 +438,7 @@ func _build_haze() -> void:
 
 func _on_build_mode(on: bool) -> void:
 	Sfx.play("build_mode_on" if on else "build_mode_off", null, 0.0)
+	Game.shake(0.75)
 	_beacon_t = 2.6
 	for b in beacons:
 		b.get_node("spin").visible = true

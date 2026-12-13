@@ -91,6 +91,7 @@ func _deliver(id: String) -> void:
 	await get_tree().create_timer(0.4).timeout
 	# shoot the part out
 	Sfx.play("delivery_whoosh", global_position, 0.0)
+	Game.shake(0.4, global_position)
 	Fx.burst("steam", global_position + Vector3(0, -0.2, 0), Vector3.DOWN, 1.4)
 	var p := Part.new().setup(id)
 	p.build()

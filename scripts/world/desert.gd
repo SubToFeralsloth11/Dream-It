@@ -151,7 +151,7 @@ void fragment() {
 	float crest = smoothstep(0.85, 1.0, dot(n, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
 	ALBEDO = mix(deep.rgb * 0.9, deep.rgb * 1.25, crest);
 	ROUGHNESS = 0.28;
-	SPECULAR = 0.35;
+	SPECULAR = 0.2;
 	ALPHA = deep.a;
 }
 """
@@ -344,7 +344,7 @@ func _build_runway() -> void:
 		l.font_size = 256
 		l.pixel_size = 0.05
 		l.modulate = Color(0.95, 0.95, 0.92)
-		l.rotation_degrees = Vector3(-90, -90 if e[1] == "09" else 90, 0)
+		l.basis = Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP) if e[1] == "09" else Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP)
 		l.position = Vector3(e[0], BASE + 0.09, r.get_center().y)
 		add_child(l)
 	place("hangar", Vector3(260, BASE, 240), 180.0, true)

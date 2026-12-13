@@ -4,7 +4,7 @@ extends Node
 
 const TOOL_INFO := {
 	"grabber": {"name": "Beam Grabber", "hint": "Hold LMB grab · Wheel distance · R+mouse rotate · T straighten · RMB fling · F anchor",
-		"keys": [["LMB", "hold to grab"], ["WHEEL", "distance"], [["R", "MOUSE"], "rotate"], ["T", "straighten"], ["RMB", "fling"], ["F", "anchor"]]},
+		"keys": [["LMB", "hold to grab"], ["WHEEL", "distance"], [["R", "MOUSE"], "rotate"], ["Q", "hold: grid snap + ghost"], ["T", "straighten"], ["RMB", "fling"], ["F", "anchor"]]},
 	"hammer": {"name": "Hammer & Nails", "hint": "Hold LMB to hold a nail · RMB to hammer (3 hits) · RMB on hot metal bends it",
 		"keys": [["LMB", "hold a nail"], ["RMB", "hammer it ×3"], ["RMB", "on hot metal: bend"]]},
 	"drill": {"name": "Drill & Screws", "hint": "Hold LMB on a part to drive a screw into whatever is behind it",
@@ -164,6 +164,19 @@ func _grabber(delta: float, t: Dictionary, lmb: bool, lmb_p: bool, rmb_p: bool) 
 	var cur := grab.global_transform * grab_local
 	var com := grab.global_transform * grab.center_of_mass
 	var want_b := (cam.basis * grab_rot).orthonormalized()
+	if Input.is_action_pressed("snap"):
+		# precision placement: 15° rotation steps and a 5 cm grid, previewed by an amber ghost
+		var e := want_b.get_euler()
+		var st := deg_to_rad(15.0)
+		want_b = Basis.from_euler(Vector3(roundf(e.x / st) * st, roundf(e.y / st) * st, roundf(e.z / st) * st))
+		var origin := (tp - want_b * grab_local).snapped(Vector3.ONE * 0.05)
+		if origin != _ghost_origin:
+			_ghost_origin = origin
+			Sfx.play("click", null, -20.0, 1.8)
+		tp = origin + want_b * grab_local
+		_show_ghost(Transform3D(want_b, origin))
+	else:
+		_hide_ghost()
 	var cur_b := grab.global_transform.basis.orthonormalized()
 	var q := (want_b * cur_b.inverse()).get_rotation_quaternion()
 	if q.w < 0.0:
@@ -201,7 +214,40 @@ func _start_grab(t: Dictionary) -> void:
 	if _beam_loop:
 		_beam_loop.play()
 
+var _ghost: Node3D
+var _ghost_origin := Vector3.INF
+
+func _show_ghost(xf: Transform3D) -> void:
+	if _ghost == null:
+		_ghost = Node3D.new()
+		_ghost.top_level = true
+		add_child(_ghost)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.78, 0.25, 0.3)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var inv := grab.global_transform.affine_inverse()
+		for p: Part in grab.parts:
+			for mi in p.visual.find_children("*", "MeshInstance3D", true, false):
+				var g := MeshInstance3D.new()
+				g.mesh = mi.mesh
+				g.material_override = m
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				g.transform = inv * mi.global_transform
+				_ghost.add_child(g)
+	_ghost.global_transform = xf
+
+func _hide_ghost() -> void:
+	if _ghost:
+		_ghost.queue_free()
+		_ghost = null
+	_ghost_origin = Vector3.INF
+
 func _release() -> void:
+	if _ghost and grab and is_instance_valid(grab):
+		grab.global_transform = _ghost.global_transform
+	_hide_ghost()
 	if grab and is_instance_valid(grab):
 		if Game.gravity_at(grab.global_position) == 0.0:
 			grab.linear_velocity = Vector3.ZERO
@@ -352,9 +398,28 @@ func join(kind: String, a: Part, b: Part) -> void:
 		host = aa if aa.parts.size() >= ba.parts.size() else ba
 		host.merge(ba if host == aa else aa)
 	host.add_link(a, b, kind, pos, dir)
+	_announce_vehicle(host)
 	var words := {"nail": "Nailed", "screw": "Screwed", "weld": "Welded"}
 	Game.notify("%s %s to %s" % [words.get(kind, "Joined"), a.def.name, b.def.name], Color(0.6, 1.0, 0.6))
+	Game.shake(0.35)
 	Sfx.play("join_" + kind, pos, 0.0)
+
+## First time a build gets a seat plus something that moves it: celebrate.
+func _announce_vehicle(a: Assembly) -> void:
+	if not a.has_fn("seat"):
+		return
+	var moves := false
+	for f in ["wheel", "thruster", "jet", "propeller", "rotor", "hover", "boat_motor", "rocket", "balloon"]:
+		moves = moves or a.has_fn(f)
+	if not moves:
+		return
+	var kind: String = Game.main.build_kind(a)
+	if a.has_meta("announced_" + kind):
+		return
+	a.set_meta("announced_" + kind, true)
+	Game.hud.banner("IT'S ALIVE!", "%s ready: %d parts, %d kg. Sit in it, or hit TEST to try it out." % [kind, a.parts.size(), int(a.mass)], UIKit.GREEN)
+	Sfx.play("terminal_order", null, 0.0)
+	Fx.burst("pop", a.global_transform * a.center_of_mass, Vector3.UP, 2.0)
 
 # ------------------------------------------------------------------ hammer + nails
 
@@ -385,7 +450,7 @@ func _hammer_hit(t: Dictionary, part: Part) -> void:
 		var pos := _world_pos()
 		Sfx.play("hammer_nail", pos, 0.0, 1.0 + hits * 0.05)
 		Fx.burst("dust", pos, -_world_dir(), 0.6)
-		player.cam.get_parent().rotation.z = randf_range(-0.01, 0.01)
+		Game.shake(0.22)
 		if hits >= 3:
 			var a := act_part
 			var cls_a := a.cls()
@@ -408,6 +473,7 @@ func _hammer_hit(t: Dictionary, part: Part) -> void:
 		var up: Vector3 = part.global_transform.basis.inverse() * t.normal
 		a.bend_part(part, -15.0 * (1.0 if up.y >= 0.0 else -1.0))
 		Sfx.play("anvil_clang", t.pos, 0.0)
+		Game.shake(0.3)
 		Fx.burst("sparks", t.pos, t.normal, 0.8)
 		Game.notify("Bent to %d°" % int(part.bend), Color(1, 0.6, 0.2))
 	else:

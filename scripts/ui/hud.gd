@@ -165,9 +165,15 @@ func _update_badge() -> void:
 
 func _on_build_mode(on: bool) -> void:
 	_update_badge()
+	if on:
+		banner("◆  ZERO-G ENGAGED  ◆", "Everything in the garage floats. Swim where you look.", C)
+	else:
+		banner("◆  GRAVITY RESTORED  ◆", "Heads up: everything is falling.", UIKit.AMBER)
+
+## Big centre-top announcement that pops in, holds, and fades.
+func banner(title: String, sub: String, col: Color) -> void:
 	for c in _banner.get_children():
 		c.queue_free()
-	var col := C if on else UIKit.AMBER
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UIKit.slant(Color(0.01, 0.04, 0.1, 0.82), col, 22, 3))
 	UIKit.fill(p)
@@ -175,10 +181,10 @@ func _on_build_mode(on: bool) -> void:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	p.add_child(v)
-	var t := UIKit.shadowed(UIKit.label("◆  ZERO-G ENGAGED  ◆" if on else "◆  GRAVITY RESTORED  ◆", 52, col, "Bold"), 10)
+	var t := UIKit.shadowed(UIKit.label(title, 52, col, "Bold"), 10)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var s := UIKit.label("Everything in the garage floats. Swim where you look." if on else "Heads up: everything is falling.", 20, Color.WHITE)
+	var s := UIKit.label(sub, 20, Color.WHITE)
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(s)
 	_banner.visible = true
@@ -194,17 +200,37 @@ func _on_build_mode(on: bool) -> void:
 
 # ------------------------------------------------------------------ notifications
 
+## Severity from colour: red = error (edge flash + shake), amber/orange = warning, green = success.
+static func _severity(c: Color) -> String:
+	if c.r > 0.85 and c.g < 0.62:
+		return "error"
+	if c.r > 0.85 and c.b < 0.6:
+		return "warn"
+	if c.g > 0.85 and c.r < 0.75:
+		return "ok"
+	return "info"
+
 func _on_note(text: String, color: Color) -> void:
+	var sev := _severity(color)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UIKit.slant(Color(0.02, 0.05, 0.09, 0.84), Color(color, 0.7), 10, 1))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	p.add_child(h)
-	var bar := ColorRect.new()
-	bar.color = color
-	bar.custom_minimum_size = Vector2(4, 0)
-	h.add_child(bar)
+	var ic := NoteIcon.new()
+	ic.sev = sev
+	ic.col = color
+	ic.custom_minimum_size = Vector2(26, 26)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	if sev == "error":
+		_flash_edges(UIKit.RED)
+		Sfx.play("error", null, -10.0)
+		var tw0 := p.create_tween()
+		for i in 4:
+			tw0.tween_property(p, "position:x", 8.0 if i % 2 == 0 else -8.0, 0.04)
+		tw0.tween_property(p, "position:x", 0.0, 0.04)
 	var l := UIKit.label(text, 17, color.lerp(Color.WHITE, 0.35))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	l.custom_minimum_size = Vector2(430, 0)
@@ -218,7 +244,56 @@ func _on_note(text: String, color: Color) -> void:
 	tw.tween_interval(4.8)
 	tw.tween_property(p, "modulate:a", 0.0, 0.7)
 	tw.tween_callback(p.queue_free)
-	Sfx.play("notify", null, -18.0)
+	if sev != "error":
+		Sfx.play("notify", null, -18.0)
+
+var _edge: TextureRect
+
+func _flash_edges(c: Color) -> void:
+	if _edge == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0))
+		g.set_color(1, Color(1, 1, 1, 1))
+		g.set_offset(0, 0.55)
+		var gt := GradientTexture2D.new()
+		gt.gradient = g
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.05, 1.05)
+		gt.width = 256
+		gt.height = 256
+		_edge = TextureRect.new()
+		_edge.texture = gt
+		_edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_edge.stretch_mode = TextureRect.STRETCH_SCALE
+		_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIKit.fill(_edge)
+		root.add_child(_edge)
+		root.move_child(_edge, 0)
+	_edge.modulate = Color(c.r, c.g, c.b, 0.55)
+	var tw := _edge.create_tween()
+	tw.tween_property(_edge, "modulate:a", 0.0, 0.6)
+
+## Little diamond badge with a symbol for each notification severity.
+class NoteIcon extends Control:
+	var sev := "info"
+	var col := Color.WHITE
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)]), col)
+		var ink := UIKit.INK
+		match sev:
+			"ok":
+				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.4, 0), c + Vector2(-r * 0.1, r * 0.3), c + Vector2(r * 0.42, -r * 0.3)]), ink, 2.5)
+			"error":
+				draw_line(c + Vector2(-r * 0.3, -r * 0.3), c + Vector2(r * 0.3, r * 0.3), ink, 2.5)
+				draw_line(c + Vector2(r * 0.3, -r * 0.3), c + Vector2(-r * 0.3, r * 0.3), ink, 2.5)
+			"warn":
+				draw_line(c + Vector2(0, -r * 0.45), c + Vector2(0, r * 0.12), ink, 2.5)
+				draw_circle(c + Vector2(0, r * 0.35), 1.8, ink)
+			_:
+				draw_circle(c, r * 0.22, ink)
 
 # ------------------------------------------------------------------ per frame
 
