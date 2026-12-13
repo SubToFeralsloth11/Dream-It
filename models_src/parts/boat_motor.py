@@ -1,0 +1,42 @@
+import sys, math
+sys.path.insert(0, '/Users/lastminuteplays/Code/Dream It/game/models_src/parts')
+from _lib import *
+
+setup(10)
+material('m_cowl', color='#d8352a', metal=0.2, rough=0.4)
+material('m_leg', color='#2d3036', metal=0.4, rough=0.45)
+# cowl (top)
+box('cowl_low', (0.28, 0.14, 0.42), bevel=0.03, bevel_segments=1, at=(0, 0.23, 0.03), mat='m_leg')
+box('cowl', (0.3, 0.17, 0.44), bevel=0.05, bevel_segments=1, at=(0, 0.37, 0.03), mat='m_cowl')
+box('cowl_top', (0.22, 0.03, 0.32), bevel=0.012, bevel_segments=1, at=(0, 0.465, 0.04), mat='m_cowl')
+box('cowl_stripe', (0.302, 0.025, 0.3), at=(0, 0.35, 0.04), mat='m_white')
+box('cowl_vent', (0.12, 0.012, 0.06), at=(0, 0.483, 0.13), mat='m_black')
+box('cowl_latch', (0.05, 0.03, 0.02), at=(0, 0.3, 0.255), mat='m_chrome')
+# tiller handle toward the boat (-Z)
+sweep('tiller', circle2d(0.018, 8), [(0.0, 0.28, -0.15), (0.0, 0.27, -0.19), (0.0, 0.26, -0.21)], mat='m_leg')
+cylinder('tiller_grip', r=0.024, h=0.08, axis='z', segments=8, at=(0, 0.26, -0.23), mat='m_rubber')
+# transom clamp bracket (front, -Z)
+box('clamp', (0.16, 0.18, 0.05), bevel=0.01, bevel_segments=1, at=(0, 0.07, -0.14), mat='m_leg')
+for s in (-1, 1):
+    box(f'clamp_jaw{s}', (0.03, 0.14, 0.09), at=(s * 0.06, 0.03, -0.185), mat='m_leg')
+    cylinder(f'clamp_screw{s}', r=0.01, h=0.1, axis='z', segments=6, at=(s * 0.06, 0.0, -0.19), mat='m_chrome')
+    box(f'clamp_t{s}', (0.07, 0.014, 0.014), at=(s * 0.06, 0.0, -0.24), mat='m_chrome')
+# midsection shaft + anti-cavitation plate
+box('shaft', (0.08, 0.42, 0.12), bevel=0.02, bevel_segments=1, at=(0, -0.05, 0.03), mat='m_leg')
+box('cav_plate', (0.2, 0.012, 0.3), bevel=0.004, bevel_segments=1, at=(0, -0.25, 0.07), mat='m_leg')
+# lower unit torpedo + skeg
+capsule('gearcase', r=0.045, h=0.3, axis='z', segments=10, at=(0, -0.37, 0.06), mat='m_leg')
+extrude('skeg', [(-0.0, -0.4), (0.12, -0.4), (0.1, -0.475), (0.03, -0.46)], depth=0.016, plane='zy', mat='m_leg').move(-0.008, 0, 0)
+box('water_intake', (0.082, 0.04, 0.05), at=(0, -0.3, 0.0), mat='m_black')
+merge('cowl*', 'tiller*', 'clamp*', 'shaft', 'cav_plate', 'gearcase', 'skeg', 'water_intake', prefix='motor')
+# prop (spin, axis Z through prop hub)
+PY, PZ = -0.37, 0.2
+cylinder('prop_hub', r=0.035, h=0.07, axis='z', segments=8, at=(0, PY, PZ), mat='m_steel')
+cylinder('prop_nut', r=0.018, r2=0.01, h=0.025, axis='z', segments=6, at=(0, PY, PZ + 0.045), mat='m_chrome')
+pb = make_blade('prop_blade', 0.03, 0.075, 0.04, 0.07, 0.05, 0.006, pitch=28, mat='m_steel', z=0.0)
+pb.move(0, PY, PZ)
+radial(pb, 4, axis='z', center=(0, PY, PZ), name='prop_blade')
+merge('prop_*', prefix='prop')
+group('spin', 'prop_*')
+expect('*', size=(0.35, 0.95, 0.5), tol=0.06)
+finish('boat_motor', pivot={'y': PY})
