@@ -137,10 +137,69 @@ func _ready() -> void:
 	root.add_child(_drive_hints)
 	_gauges.visible = false
 	_drive_hints.visible = false
+	# workshop jobs (under the badge)
+	_jobs = VBoxContainer.new()
+	_jobs.add_theme_constant_override("separation", 3)
+	_jobs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIKit.pin(_jobs, Vector2(0, 0), Vector2(24, 126), Vector2(420, 300))
+	root.add_child(_jobs)
+	Game.job_done.connect(_on_job_done)
+	refresh_jobs()
 	Game.notified.connect(_on_note)
 	Game.build_mode_changed.connect(_on_build_mode)
 	Game.area_changed.connect(func(_a): _update_badge())
 	_update_badge()
+
+var _jobs: VBoxContainer
+var _jobs_all := false
+
+## Compact list: header with progress, then the next three open jobs (J shows them all).
+func refresh_jobs() -> void:
+	if _jobs == null:
+		return
+	for c in _jobs.get_children():
+		c.queue_free()
+	var done := Game.jobs_done.size()
+	var total := Game.JOBS.size()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	head.add_child(UIKit.shadowed(UIKit.label("WORKSHOP JOBS", 16, UIKit.AMBER, "Bold"), 4))
+	head.add_child(UIKit.shadowed(UIKit.label("%d / %d" % [done, total], 16, Color.WHITE, "Bold"), 4))
+	head.add_child(UIKit.keycap("J", 20))
+	_jobs.add_child(head)
+	var shown := 0
+	for j in Game.JOBS:
+		var is_done: bool = Game.jobs_done.has(j[0])
+		if not _jobs_all and (is_done or shown >= 3):
+			continue
+		shown += 1
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var ic := NoteIcon.new()
+		ic.sev = "ok" if is_done else "info"
+		ic.col = UIKit.GREEN if is_done else Color(1, 1, 1, 0.35)
+		ic.custom_minimum_size = Vector2(16, 16)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ic)
+		row.add_child(UIKit.shadowed(UIKit.label(j[1], 16, UIKit.DIM if is_done else UIKit.TEXT), 4))
+		_jobs.add_child(row)
+	if done == total:
+		_jobs.add_child(UIKit.shadowed(UIKit.label("All jobs done: Master Builder!", 16, UIKit.GREEN, "Bold"), 4))
+
+func _on_job_done(id: String) -> void:
+	refresh_jobs()
+	if _banner.visible:
+		await get_tree().create_timer(2.6).timeout
+	var all_done: bool = Game.jobs_done.size() == Game.JOBS.size()
+	banner("MASTER BUILDER!" if all_done else "JOB DONE", Game.job_text(id) + ("  ·  every workshop job complete" if all_done else ""), UIKit.GREEN if all_done else UIKit.AMBER)
+	Sfx.play("machine_done", null, -4.0)
+	if Game.area == "garage" and Game.main and Game.main.garage:
+		Game.main.garage.logo_fx("flare")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("jobs") and visible:
+		_jobs_all = not _jobs_all
+		refresh_jobs()
 
 func _icon(path: String) -> Texture2D:
 	if not _icons.has(path):

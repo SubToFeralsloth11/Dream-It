@@ -254,6 +254,7 @@ func _order(id: String) -> void:
 	if pipe == null:
 		return
 	pipe.order(id)
+	Game.event("order")
 	Sfx.play("terminal_order", global_position, -4.0)
 	_status.text = "ORDERED: %s  ·  queue %d" % [Catalog.ITEMS[id].name, pipe.queue_size()]
 

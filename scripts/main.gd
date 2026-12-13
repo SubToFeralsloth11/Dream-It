@@ -107,6 +107,8 @@ func play(continue_save: bool) -> void:
 			a.queue_free()
 		if Game.build_mode:
 			Game.set_build_mode(false)
+		Game.jobs_done.clear()
+		hud.refresh_jobs()
 		_starter_parts()
 	playing = true
 	# glide the cinematic camera into the player's eyes
@@ -196,6 +198,7 @@ func test_trip(to: String) -> void:
 		return
 	_busy = true
 	dest = to
+	Game.event("test")
 	player.tools.cancel()
 	if player.seated:
 		player.stand_up()
@@ -304,7 +307,7 @@ func save_garage(quiet := false) -> void:
 		if not quiet:
 			Game.notify("Save from the garage.", UIKit.AMBER)
 		return
-	var data := {"version": 1, "build_mode": Game.build_mode, "tools": player.slots, "assemblies": []}
+	var data := {"version": 1, "build_mode": Game.build_mode, "tools": player.slots, "jobs": Game.jobs_done.keys(), "assemblies": []}
 	for a in Game.assemblies_root.get_children():
 		if a is Assembly and not a.is_queued_for_deletion() and not a.parts.is_empty():
 			data.assemblies.append(a.to_dict())
@@ -333,6 +336,11 @@ func load_garage(quiet := false) -> void:
 		a.queue_free()
 	for d in data.assemblies:
 		Assembly.from_dict(Game.assemblies_root, d)
+	Game.jobs_done.clear()
+	for j in data.get("jobs", []):
+		Game.jobs_done[j] = true
+	if Game.hud:
+		Game.hud.refresh_jobs()
 	for t in data.get("tools", []):
 		if not player.slots.has(t):
 			player.slots.append(t)

@@ -258,5 +258,6 @@ func _cut() -> void:
 	Sfx.play("machine_done", global_position, 0.0)
 	Fx.burst("dust", to_global(Vector3(_out_c.x, _out_top, _out_c.z)), Vector3.UP, 0.8)
 	Game.notify("Cut: %s" % p.display_name(), Color(0.6, 1.0, 0.6))
+	Game.event("cut")
 	_busy = false
 	_refresh()

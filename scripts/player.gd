@@ -266,6 +266,7 @@ func _drive(delta: float) -> void:
 	var b := xf.basis.orthonormalized() * Basis(Vector3.UP, _yaw)
 	global_transform = Transform3D(b, xf.origin - b.y * EYE)
 	head.rotation = Vector3(_pitch, 0, 0)
+	_track_trip(a, delta)
 	var c := a.controls
 	var lifters := a.has_fn("rotor") or a.has_fn("hover")
 	if input_locked:
@@ -284,6 +285,31 @@ func _drive(delta: float) -> void:
 		c.lift = 0.0
 		c.brake = 1.0 if Input.is_action_pressed("jump") else 0.0
 	a.sleeping = false
+
+var _drive_dist := 0.0
+var _sail_dist := 0.0
+
+## Odometer for the test-site jobs: ground driving, sailing and altitude.
+func _track_trip(a: Assembly, delta: float) -> void:
+	if Game.area != "desert":
+		return
+	var step := Vector2(a.linear_velocity.x, a.linear_velocity.z).length() * delta
+	var grounded := false
+	for w: Part in a.list("wheel"):
+		grounded = grounded or w.wheel_contact
+	if grounded:
+		_drive_dist += step
+		if _drive_dist >= 100.0:
+			Game.event("drive100")
+	var p := a.global_transform * a.center_of_mass
+	if absf(p.y) < 2.5 and p.z - Game.DESERT_ORIGIN.z > 400.0:
+		_sail_dist += step
+		if _sail_dist >= 50.0:
+			Game.event("sail50")
+	var local := p - Game.DESERT_ORIGIN
+	var ground: float = maxf(Game.main.desert.height(local.x, local.z), 0.0)
+	if p.y - ground > 20.0:
+		Game.event("fly20")
 
 # ------------------------------------------------------------------ aiming
 

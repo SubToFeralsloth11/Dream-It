@@ -231,6 +231,9 @@ func _run() -> void:
 	check(climb > 6.0, "plane takes off (%.1f m up, %.0f km/h)" % [climb, plane.linear_velocity.length() * 3.6])
 	Input.action_release("move_forward")
 	pl.stand_up()
+	var expect_jobs := ["order", "build_mode", "grab", "cut", "bend", "test", "fly20"]
+	var missing := expect_jobs.filter(func(j): return not Game.jobs_done.has(j))
+	check(missing.is_empty(), "workshop jobs completed by play (missing: %s)" % str(missing))
 	# return + save/load
 	main.return_to_garage()
 	await frames(90)

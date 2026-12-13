@@ -463,7 +463,7 @@ func _build_controls() -> void:
 	cols.add_theme_constant_override("separation", 40)
 	v.add_child(cols)
 	var groups := [
-		["MOVING", [[[["W", "A", "S", "D"], "walk / swim"]], [["SPACE", "jump · zero-g up"]], [["SHIFT", "zero-g down"]], [["CTRL", "sprint"]], [["E", "use · sit · get out"]], [[["1", "9"], "pick tool"]], [["WHEEL", "switch tool"]]]],
+		["MOVING", [[[["W", "A", "S", "D"], "walk / swim"]], [["SPACE", "jump · zero-g up"]], [["SHIFT", "zero-g down"]], [["CTRL", "sprint"]], [["E", "use · sit · get out"]], [[["1", "9"], "pick tool"]], [["WHEEL", "switch tool"]], [["J", "workshop jobs"]]]],
 		["BEAM GRABBER", [[["LMB", "hold to grab"]], [["WHEEL", "push / pull"]], [[["R", "MOUSE"], "rotate"]], [["Q", "hold: 5 cm grid + 15° snap"]], [["T", "straighten 45°"]], [["RMB", "fling"]], [["F", "anchor in place"]]]],
 		["BUILDING", [[["LMB", "hammer: hold nail · drill · weld · saw · pry"]], [["RMB", "hammer: strike (×3)"]], [["RMB", "paint gun: next colour"]], [["LMB", "wrench: power"]], [["RMB", "wrench: reverse"]]]],
 		["DRIVING", [[[["W", "S"], "throttle"]], [[["A", "D"], "steer · yaw"]], [["SPACE", "brake · climb"]], [["SHIFT", "descend"]], [[["↑", "↓"], "pitch"]], [[["←", "→"], "roll"]], [["F", "rockets"]], [["H", "horn"]], [["L", "lights"]], [["G", "back to garage"]]]],

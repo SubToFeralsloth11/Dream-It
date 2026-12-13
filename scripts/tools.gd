@@ -206,6 +206,7 @@ func _start_grab(t: Dictionary) -> void:
 	grab_rot = player.cam.global_transform.basis.inverse() * grab.global_transform.basis.orthonormalized()
 	grab.sleeping = false
 	Sfx.play("beam_on", null, -3.0)
+	Game.event("grab")
 	if _beam_loop == null and Sfx.has("loop_beam"):
 		_beam_loop = AudioStreamPlayer.new()
 		_beam_loop.stream = Sfx.stream("loop_beam")
@@ -398,6 +399,7 @@ func join(kind: String, a: Part, b: Part) -> void:
 		host = aa if aa.parts.size() >= ba.parts.size() else ba
 		host.merge(ba if host == aa else aa)
 	host.add_link(a, b, kind, pos, dir)
+	Game.event("join")
 	_announce_vehicle(host)
 	var words := {"nail": "Nailed", "screw": "Screwed", "weld": "Welded"}
 	Game.notify("%s %s to %s" % [words.get(kind, "Joined"), a.def.name, b.def.name], Color(0.6, 1.0, 0.6))
@@ -417,6 +419,7 @@ func _announce_vehicle(a: Assembly) -> void:
 	if a.has_meta("announced_" + kind):
 		return
 	a.set_meta("announced_" + kind, true)
+	Game.event("alive")
 	Game.hud.banner("IT'S ALIVE!", "%s ready: %d parts, %d kg. Sit in it, or hit TEST to try it out." % [kind, a.parts.size(), int(a.mass)], UIKit.GREEN)
 	Sfx.play("terminal_order", null, 0.0)
 	Fx.burst("pop", a.global_transform * a.center_of_mass, Vector3.UP, 2.0)
@@ -626,6 +629,7 @@ static func cut_part(p: Part, x: float) -> Array:
 	Sfx.play("saw_finish", gx.origin, 0.0)
 	Fx.burst("sawdust", gx * Vector3(x, 0, 0), Vector3.UP, 1.2)
 	Game.notify("Cut into %.2fm + %.2fm" % [l1, l2], Color(0.9, 0.8, 0.6))
+	Game.event("cut")
 	return [p1, p2]
 
 # ------------------------------------------------------------------ crowbar

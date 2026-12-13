@@ -626,6 +626,7 @@ func _anvil_bend(p: Part, pos: Vector3, normal: Vector3) -> void:
 
 ## Bends a hot bendable stock part by `deg` (rebuilds mesh + collision in place).
 func bend_part(p: Part, deg: float) -> void:
+	Game.event("bend")
 	p.bend = clampf(p.bend + deg, -180.0, 180.0)
 	p.unregister(self)
 	p.build()

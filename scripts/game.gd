@@ -4,6 +4,41 @@ extends Node
 signal build_mode_changed(on: bool)
 signal notified(text: String, color: Color)
 signal area_changed(area: String)
+signal job_done(id: String)
+
+## Workshop jobs: a light tutorial / challenge list that teaches the whole loop.
+const JOBS := [
+	["order", "Order a part at the bench terminal"],
+	["build_mode", "Hit the red BUILD button (zero-g)"],
+	["grab", "Grab something with the Beam Grabber"],
+	["join", "Nail, screw or weld two parts together"],
+	["cut", "Cut stock with the saw or a cutter"],
+	["bend", "Heat metal in the forge, bend it on the anvil"],
+	["alive", "Build something with a seat that moves"],
+	["test", "Take a build to a test site"],
+	["drive100", "Drive 100 m on the ground"],
+	["fly20", "Fly 20 m above the ground"],
+	["sail50", "Sail 50 m across the sea"],
+]
+var jobs_done := {}
+
+## Report that something happened; completes the matching job once.
+func event(id: String) -> void:
+	if jobs_done.has(id):
+		return
+	var known := false
+	for j in JOBS:
+		known = known or j[0] == id
+	if not known:
+		return
+	jobs_done[id] = true
+	job_done.emit(id)
+
+func job_text(id: String) -> String:
+	for j in JOBS:
+		if j[0] == id:
+			return j[1]
+	return id
 
 const LAYER_WORLD := 1
 const LAYER_PARTS := 2
@@ -48,6 +83,8 @@ func set_build_mode(on: bool) -> void:
 		return
 	build_mode = on
 	build_mode_changed.emit(on)
+	if on:
+		event("build_mode")
 
 func set_area(a: String) -> void:
 	area = a
@@ -92,6 +129,7 @@ func _setup_input() -> void:
 	_add_key("align_obj", [KEY_T])
 	_add_key("anchor", [KEY_F])
 	_add_key("snap", [KEY_Q])
+	_add_key("jobs", [KEY_J])
 	_add_key("help", [KEY_F1])
 	_add_key("pause", [KEY_ESCAPE])
 	_add_key("pitch_up", [KEY_UP])
