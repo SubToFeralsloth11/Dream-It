@@ -420,6 +420,8 @@ func _announce_vehicle(a: Assembly) -> void:
 	Game.hud.banner("IT'S ALIVE!", "%s ready: %d parts, %d kg. Sit in it, or hit TEST to try it out." % [kind, a.parts.size(), int(a.mass)], UIKit.GREEN)
 	Sfx.play("terminal_order", null, 0.0)
 	Fx.burst("pop", a.global_transform * a.center_of_mass, Vector3.UP, 2.0)
+	if Game.area == "garage":
+		Game.main.garage.logo_fx("flare")
 
 # ------------------------------------------------------------------ hammer + nails
 

@@ -206,6 +206,7 @@ func _build_shell() -> void:
 	logo.scale = Vector3.ONE * 1.9
 	logo.position = Vector3(-0.6, 6.5, -D * 0.5 + 0.35)
 	add_child(logo)
+	_logo = logo
 	var sub := Label3D.new()
 	sub.text = "BUILD ANYTHING  ·  TEST EVERYTHING"
 	sub.font_size = 96
@@ -221,6 +222,7 @@ func _build_shell() -> void:
 	neon.omni_range = 7.0
 	neon.position = Vector3(0, 6.4, -D * 0.5 + 1.0)
 	add_child(neon)
+	_neon = neon
 	# hanging lamps
 	for p in [Vector3(-7, 0, -10), Vector3(0, 0, -10), Vector3(7, 0, -10), Vector3(-7, 0, 0), Vector3(0, 0, 0), Vector3(7, 0, 0), Vector3(-7, 0, 10), Vector3(7, 0, 10)]:
 		var lamp := place("hanging_lamp", Vector3(p.x, H - 1.25, p.z), 0.0, false)
@@ -236,6 +238,27 @@ func _build_shell() -> void:
 	# warning beacons (spin during gravity switch)
 	for p in [Vector3(-W * 0.5 + 0.3, 4.6, -6), Vector3(W * 0.5 - 0.3, 4.6, -6), Vector3(-W * 0.5 + 0.3, 4.6, 8), Vector3(W * 0.5 - 0.3, 4.6, 8)]:
 		beacons.append(_make_beacon(p))
+
+var _logo: Node3D
+var _neon: OmniLight3D
+
+## Makes the wall logo come alive: "flare" = bright amber pulse (a build came alive),
+## "flicker" = power stutter (gravity switch).
+func logo_fx(kind: String) -> void:
+	if _logo == null:
+		return
+	var steps: Array = [[Color(1.0, 0.75, 0.3), 6.0, 0.12], [Color(1.0, 0.85, 0.5), 9.0, 0.2], [Color(1.0, 0.7, 0.25), 4.0, 0.35]] if kind == "flare" \
+		else [[Color(0.1, 0.2, 0.3), 0.2, 0.08], [Color(0.4, 0.9, 1.0), 4.0, 0.06], [Color(0.05, 0.1, 0.2), 0.1, 0.12], [Color(0.4, 0.9, 1.0), 5.0, 0.1], [Color(0.1, 0.2, 0.3), 0.3, 0.07]]
+	for s in steps:
+		Look.set_emission(_logo, s[0], s[1])
+		_neon.light_color = s[0]
+		_neon.light_energy = s[1] * 0.4
+		await get_tree().create_timer(s[2]).timeout
+	for mi in _logo.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.get_surface_override_material_count():
+			mi.set_surface_override_material(i, null)
+	_neon.light_color = Color(0.4, 0.85, 1.0)
+	_neon.light_energy = 1.2
 
 func _make_beacon(p: Vector3) -> Node3D:
 	var root := Node3D.new()
@@ -439,6 +462,7 @@ func _build_haze() -> void:
 func _on_build_mode(on: bool) -> void:
 	Sfx.play("build_mode_on" if on else "build_mode_off", null, 0.0)
 	Game.shake(0.75)
+	logo_fx("flicker")
 	_beacon_t = 2.6
 	for b in beacons:
 		b.get_node("spin").visible = true
