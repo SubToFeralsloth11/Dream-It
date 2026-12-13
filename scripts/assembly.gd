@@ -353,18 +353,31 @@ func _physics_process(delta: float) -> void:
 		if p.spin:
 			p.spin.rotate_z(delta * 8.0 * c.throttle)
 
+## Buoyancy sampled at the 8 octants of each part's box, so a tilted hull pushes harder on its low
+## side and rights itself (a single centre point would let boats capsize).
 func _buoyancy(water: float, g: float) -> void:
 	var gg: float = maxf(g, 9.8)
 	for p: Part in parts:
 		var cw := p.world_center()
 		var h: float = maxf(p.world_height(), 0.04)
-		var sub: float = clampf((water - (cw.y - h * 0.5)) / h, 0.0, 1.0)
-		if sub <= 0.0:
+		if cw.y - h * 0.5 > water:
 			continue
-		var pv := _point_vel(cw)
-		_force_at(Vector3.UP * p.volume * sub * WATER_DENSITY * gg, cw)
-		var k := sub * (30.0 + p.volume * 900.0)
-		_force_at(-pv * k - Vector3(0, pv.y, 0) * k * 1.5, cw)
+		var hs := p.local_aabb.size * 0.25
+		var c := p.local_aabb.get_center()
+		var xf := p.global_transform
+		var hh := h * 0.5
+		var vol := p.volume / 8.0
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					var wp: Vector3 = xf * (c + Vector3(hs.x * sx, hs.y * sy, hs.z * sz))
+					var sub: float = clampf((water - (wp.y - hh * 0.5)) / hh, 0.0, 1.0)
+					if sub <= 0.0:
+						continue
+					var pv := _point_vel(wp)
+					_force_at(Vector3.UP * vol * sub * WATER_DENSITY * gg, wp)
+					var k := sub * (4.0 + vol * 900.0)
+					_force_at(-pv * k - Vector3(0, pv.y, 0) * k * 1.5, wp)
 
 func _aero(p: Part, c: Dictionary) -> void:
 	var n: Vector3 = (p.global_transform.basis * _thin_axis(p)).normalized()
@@ -384,12 +397,12 @@ func _aero(p: Part, c: Dictionary) -> void:
 	var f := -n * (vn * sp) * 0.5 * AIR_DENSITY * area * 4.5
 	var fwd := v.dot(chord)
 	if p.fn() == "wing" and absf(_thin_axis(p).y) > 0.5 and fwd > 0.0:
-		f += n * q * area * 0.18 * clampf(fwd / sp, 0.0, 1.0)
+		f += n * q * area * 0.35 * clampf(fwd / sp, 0.0, 1.0)
 	if p.fn() == "flap" and p.role != "":
 		var inp := 0.0
 		match p.role:
-			"elevator": inp = c.pitch * p.role_sign
-			"aileron": inp = c.roll * p.role_sign
+			"elevator": inp = -c.pitch * p.role_sign
+			"aileron": inp = -c.roll * p.role_sign
 			"rudder": inp = -c.steer * p.role_sign
 		f += n * q * area * 0.9 * inp * clampf(fwd / sp, 0.0, 1.0)
 		if p.visual:
@@ -538,7 +551,7 @@ func _thrust(delta: float, c: Dictionary, frame: Basis, g: float, water: float) 
 		if p.steer_node:
 			p.steer_node.rotation.y = lerp(p.steer_node.rotation.y, c.steer * 0.5, 0.2)
 		var bottom := p.global_transform * Vector3(0, p.local_aabb.position.y + 0.08, p.local_aabb.end.z - 0.1)
-		var wet := bottom.y < water
+		var wet := bottom.y < water + 0.12
 		var dir := -(p.global_transform.basis * Basis(Vector3.UP, p.steer_node.rotation.y if p.steer_node else 0.0)).z
 		var thr: float = c.throttle * (1.0 if c.throttle > 0 else 0.5)
 		if wet and thr != 0.0:

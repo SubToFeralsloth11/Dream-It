@@ -190,6 +190,47 @@ func _run() -> void:
 	var steel := spawn("steel_plate", Game.DESERT_ORIGIN + Vector3(-140, 1.0, 520))
 	await frames(180)
 	check(steel.global_position.y < -1.0, "steel plate sinks (y=%.2f)" % steel.global_position.y)
+	# boat with an outboard motor moves through the water
+	var bh := spawn("boat_hull", Game.DESERT_ORIGIN + Vector3(-120, 1.0, 470))
+	var mot := spawn("boat_motor", Game.DESERT_ORIGIN + Vector3(-120, 1.1, 471.45))
+	mot.global_position.y += 1.35 - (mot.global_position.y + mot.parts[0].local_aabb.end.y)
+	var bparts := [bh, spawn("bench_seat", Game.DESERT_ORIGIN + Vector3(-120, 1.05, 470.4)), mot]
+	var boat := join_all(bparts)
+	await frames(120)
+	pl.sit(boat.list("seat")[0])
+	var b0 := boat.global_position
+	Input.action_press("move_forward")
+	await frames(300)
+	Input.action_release("move_forward")
+	check(boat.global_position.distance_to(b0) > 10.0, "boat motors across the water (%.1f m in 5 s)" % boat.global_position.distance_to(b0))
+	check(boat.global_transform.basis.y.y > 0.7, "boat stays upright")
+	pl.stand_up()
+	# plane takes off from the runway
+	var rw: Vector3 = Game.DESERT_ORIGIN + Vector3(150, 2.6, 150)
+	var rot := Basis(Vector3.UP, deg_to_rad(-90.0))
+	var plp := [spawn("plank_long", rw + rot * Vector3(0, 0.4, 0), rot * Basis(Vector3.UP, PI / 2.0), Vector3(3.2, 0.12, 0.5))]
+	plp.append(spawn("driver_seat", rw + rot * Vector3(0, 0.9, 0.2), rot))
+	plp.append(spawn("wing_large", rw + rot * Vector3(0, 0.5, -0.3), rot))
+	plp.append(spawn("propeller", rw + rot * Vector3(0, 0.4, -1.85), rot))
+	plp.append(spawn("flap", rw + rot * Vector3(0, 0.5, 1.45), rot))
+	plp.append(spawn("tail_fin", rw + rot * Vector3(0, 0.85, 1.4), rot))
+	for wx in [-0.6, 0.6]:
+		plp.append(spawn("wheel_small", rw + rot * Vector3(wx, -0.05, -0.6), rot))
+	plp.append(spawn("wheel_small", rw + rot * Vector3(0, 0.0, 1.4), rot))
+	var plane := join_all(plp)
+	await frames(90)
+	pl.sit(plane.list("seat")[0])
+	var y_start := plane.global_position.y
+	Input.action_press("move_forward")
+	await frames(360)
+	Input.action_press("pitch_up")
+	await frames(120)
+	Input.action_release("pitch_up")
+	await frames(120)
+	var climb := plane.global_position.y - y_start
+	check(climb > 6.0, "plane takes off (%.1f m up, %.0f km/h)" % [climb, plane.linear_velocity.length() * 3.6])
+	Input.action_release("move_forward")
+	pl.stand_up()
 	# return + save/load
 	main.return_to_garage()
 	await frames(90)
